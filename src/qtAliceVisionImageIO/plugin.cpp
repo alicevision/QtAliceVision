@@ -45,12 +45,14 @@ QImageIOPlugin::Capabilities QtAliceVisionImageIOPlugin::capabilities(QIODevice*
         return QImageIOPlugin::Capabilities();
     }
 #endif
+
     if (_supportedExtensions.contains(format, Qt::CaseSensitivity::CaseInsensitive))
     {
         qDebug() << "[QtAliceVisionImageIO] Capabilities: extension \"" << QString(format) << "\" supported.";
         Capabilities capabilities(CanRead);
         return capabilities;
     }
+
     qDebug() << "[QtAliceVisionImageIO] Capabilities: extension \"" << QString(format) << "\" not supported";
     return QImageIOPlugin::Capabilities();
 }

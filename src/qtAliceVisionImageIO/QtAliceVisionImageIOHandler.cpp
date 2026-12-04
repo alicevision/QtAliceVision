@@ -19,14 +19,6 @@
 #include <iostream>
 #include <memory>
 
-inline const float& clamp(const float& v, const float& lo, const float& hi)
-{
-    assert(!(hi < lo));
-    return (v < lo) ? lo : (hi < v) ? hi : v;
-}
-
-inline unsigned short floatToUShort(float v) { return static_cast<unsigned short>(clamp(v, 0.0f, 1.0f) * 65535); }
-
 QtAliceVisionImageIOHandler::QtAliceVisionImageIOHandler() { qDebug() << "[QtAliceVisionImageIO] QtAliceVisionImageIOHandler"; }
 
 QtAliceVisionImageIOHandler::~QtAliceVisionImageIOHandler() {}
@@ -144,7 +136,6 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
 
 bool QtAliceVisionImageIOHandler::write(const QImage&)
 {
-    // TODO
     return false;
 }
 
@@ -214,8 +205,6 @@ QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
 
 void QtAliceVisionImageIOHandler::setOption(ImageOption option, const QVariant& value)
 {
-    Q_UNUSED(option);
-    Q_UNUSED(value);
     if (option == ScaledSize && value.isValid())
     {
         _scaledSize = value.value<QSize>();
