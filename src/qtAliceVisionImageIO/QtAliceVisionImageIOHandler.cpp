@@ -90,43 +90,68 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
         oiio::ImageBuf inBuf;
         aliceVision::image::getBufferFromImage(img, inBuf);
 
-        oiio::ImageSpec inSpec = aliceVision::image::readImageSpec(path);
-        float pixelAspectRatio = inSpec.get_float_attribute("PixelAspectRatio", 1.0f);
+        /**
+         * @note The spec is only used for metadata. Image dimensions are taken from the decoded pixels:
+         *       readImage() and readImageSpec() open the file with different configurations, so their
+         *       dimensions are not guaranteed to match, and the output buffers must fit the decoded pixels.
+         */
+        const oiio::ImageSpec inSpec = aliceVision::image::readImageSpec(path);
+        const float pixelAspectRatio = inSpec.get_float_attribute("PixelAspectRatio", 1.0f);
+        const int width = img.width();
+        const int height = img.height();
 
-        qDebug() << "[QtAliceVisionImageIO] width:" << inSpec.width << ", height:" << inSpec.height << ", nchannels:" << inSpec.nchannels
+        qDebug() << "[QtAliceVisionImageIO] width:" << width << ", height:" << height << ", nchannels:" << inSpec.nchannels
                  << ", pixelAspectRatio:" << pixelAspectRatio;
 
         qDebug() << "[QtAliceVisionImageIO] create output QImage";
-        QImage result(inSpec.width, inSpec.height, QImage::Format_RGB32);
+        QImage result(width, height, QImage::Format_RGB32);
         /**
          * @note QImage allocation fails for invalid dimensions or when memory is insufficient (very large images).
          *       bits() would then be null and get_pixels() would write through it.
          */
         if (result.isNull())
         {
-            qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot allocate a" << inSpec.width << "x" << inSpec.height << "image.";
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot allocate a" << width << "x" << height << "image.";
             return false;
         }
 
         qDebug() << "[QtAliceVisionImageIO] shuffle channels";
         const int nchannels = 4;
         const oiio::TypeDesc typeDesc = oiio::TypeDesc::UINT8;
-        oiio::ImageSpec requestedSpec(inSpec.width, inSpec.height, nchannels, typeDesc);
+        oiio::ImageSpec requestedSpec(width, height, nchannels, typeDesc);
         oiio::ImageBuf tmpBuf(requestedSpec);
         int channelOrder[] = {2, 1, 0, -1};
         float channelValues[] = {1.f, 1.f, 1.f, 1.f};
-        oiio::ImageBufAlgo::channels(tmpBuf, inBuf, 4, channelOrder, channelValues, {}, false);
+        if (!oiio::ImageBufAlgo::channels(tmpBuf, inBuf, 4, channelOrder, channelValues, {}, false))
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: channel shuffle error:" << tmpBuf.geterror().c_str();
+            return false;
+        }
         inBuf.swap(tmpBuf);
 
-        qDebug() << "[QtAliceVisionImageIO] fill output QImage";
+        /**
+         * @warning get_pixels() writes the whole ROI into result.bits(): the ROI must match the QImage dimensions.
+         */
         oiio::ROI exportROI = inBuf.roi();
+        if (exportROI.width() != width || exportROI.height() != height)
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: unexpected buffer size" << exportROI.width() << "x" << exportROI.height()
+                       << ", expected" << width << "x" << height << ".";
+            return false;
+        }
+
+        qDebug() << "[QtAliceVisionImageIO] fill output QImage";
         exportROI.chbegin = 0;
         exportROI.chend = nchannels;
-        inBuf.get_pixels(exportROI, typeDesc, result.bits());
+        if (!inBuf.get_pixels(exportROI, typeDesc, result.bits()))
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot export pixels:" << inBuf.geterror().c_str();
+            return false;
+        }
 
         if (pixelAspectRatio != 1.0f)
         {
-            QSize newSize(static_cast<int>(static_cast<float>(inSpec.width) * pixelAspectRatio), inSpec.height);
+            QSize newSize(static_cast<int>(static_cast<float>(width) * pixelAspectRatio), height);
             result = result.scaled(newSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
 
