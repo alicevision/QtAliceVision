@@ -5,6 +5,7 @@
 #include <QFileDevice>
 #include <QIODevice>
 #include <QImage>
+#include <QImageReader>
 #include <QVariant>
 
 #include <OpenImageIO/imagebuf.h>
@@ -55,6 +56,55 @@ QSize displaySize(int width, int height, float pixelAspectRatio)
     const double displayWidth = std::round(static_cast<double>(width) * ratio);
     const double maxWidth = static_cast<double>(std::numeric_limits<int>::max());
     return QSize(static_cast<int>(std::clamp(displayWidth, 1.0, maxWidth)), height);
+}
+
+/**
+ * @brief Check that a QImage::Format_RGB32 image of the given size fits in Qt's image allocation limit.
+ * @param[in] size Size of the image to allocate.
+ * @return true if @p size is not empty and the image fits in QImageReader::allocationLimit(), or if the limit is disabled.
+ * @note Applies the same rule as QImageIOHandler::allocateImage(), for images that Qt allocates itself,
+ *       such as the result of QImage::scaled(), so that the check happens before the allocation.
+ */
+bool fitsAllocationLimit(const QSize& size)
+{
+    if (size.isEmpty())
+    {
+        return false;
+    }
+    const int limitMB = QImageReader::allocationLimit();
+    if (limitMB <= 0)
+    {
+        return true;
+    }
+    /** @note Format_RGB32 uses 4 bytes per pixel, and its 32-bit aligned rows have no padding. */
+    const qint64 bytesPerLine = static_cast<qint64>(size.width()) * 4;
+    const qint64 limitBytes = static_cast<qint64>(limitMB) << 20;
+    return static_cast<qint64>(size.height()) <= limitBytes / bytesPerLine;
+}
+
+/**
+ * @brief Check that the images read() allocates fit in Qt's image allocation limit, and log the reason otherwise.
+ * @param[in] sourceSize Size of the decoded image.
+ * @param[in] targetSize Size of the output image.
+ * @return true if both sizes are not empty and fit in QImageReader::allocationLimit(), false otherwise.
+ */
+bool checkReadSizes(const QSize& sourceSize, const QSize& targetSize)
+{
+    for (const QSize& size : {sourceSize, targetSize})
+    {
+        if (size.isEmpty())
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: empty image size" << size << ".";
+            return false;
+        }
+        if (!fitsAllocationLimit(size))
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: a" << size << "image exceeds the allocation limit of"
+                       << QImageReader::allocationLimit() << "MB.";
+            return false;
+        }
+    }
+    return true;
 }
 
 }  // namespace
@@ -125,31 +175,66 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
 
     try
     {
+        const oiio::ImageSpec inSpec = aliceVision::image::readImageSpec(path);
+        const float pixelAspectRatio = inSpec.get_float_attribute("PixelAspectRatio", 1.0f);
+
+        /**
+         * @note Qt expects the ScaledSize option to give the exact output size: the caller (QImageReader,
+         *       QML Image sourceSize) already computed it from the Size option, aspect ratio included.
+         *       Otherwise the output is the display size, with the pixel aspect ratio applied.
+         *       Both cases ignore the aspect ratio of the stored pixels, so a single resampling reaches the
+         *       target size: stretching to the display size first would only resample twice and allocate a
+         *       full-resolution intermediate image.
+         */
+        if (_scaledSize.isValid())
+        {
+            qDebug() << "[QtAliceVisionImageIO] _scaledSize: " << _scaledSize.width() << "x" << _scaledSize.height();
+        }
+        const auto outputSize = [this, pixelAspectRatio](int imageWidth, int imageHeight) {
+            return _scaledSize.isValid() ? _scaledSize : displaySize(imageWidth, imageHeight, pixelAspectRatio);
+        };
+
+        /**
+         * @note The decoded and output images must respect Qt's allocation limit (QImageReader::setAllocationLimit()):
+         *       an exact ScaledSize or a pixel aspect ratio can make the output larger than the decoded image.
+         *       Check them from the spec first, so that an oversized image is rejected before readImage() allocates
+         *       and decodes its pixels: readImageSpec() opens the file with the same orientation configuration as
+         *       readImage() (raw:user_flip disabled), and the other decoding options do not change the dimensions.
+         */
+        if (!checkReadSizes(QSize(inSpec.width, inSpec.height), outputSize(inSpec.width, inSpec.height)))
+        {
+            return false;
+        }
+
         aliceVision::image::readImage(path, img, aliceVision::image::EImageColorSpace::SRGB);
 
         oiio::ImageBuf inBuf;
         aliceVision::image::getBufferFromImage(img, inBuf);
 
         /**
-         * @note The spec is only used for metadata. Image dimensions are taken from the decoded pixels:
-         *       readImage() and readImageSpec() open the file with different configurations, so their
-         *       dimensions are not guaranteed to match, and the output buffers must fit the decoded pixels.
+         * @note The output buffers are sized from the decoded pixels, which they must fit, and their sizes are
+         *       checked again: the spec dimensions are only expected to match them.
          */
-        const oiio::ImageSpec inSpec = aliceVision::image::readImageSpec(path);
-        const float pixelAspectRatio = inSpec.get_float_attribute("PixelAspectRatio", 1.0f);
         const int width = img.width();
         const int height = img.height();
 
         qDebug() << "[QtAliceVisionImageIO] width:" << width << ", height:" << height << ", nchannels:" << inSpec.nchannels
                  << ", pixelAspectRatio:" << pixelAspectRatio;
 
+        const QSize targetSize = outputSize(width, height);
+        if (!checkReadSizes(QSize(width, height), targetSize))
+        {
+            return false;
+        }
+
         qDebug() << "[QtAliceVisionImageIO] create output QImage";
-        QImage result(width, height, QImage::Format_RGB32);
         /**
-         * @note QImage allocation fails for invalid dimensions or when memory is insufficient (very large images).
-         *       bits() would then be null and get_pixels() would write through it.
+         * @note QImageIOHandler::allocateImage() enforces Qt's allocation limit, and fails for invalid dimensions
+         *       or when memory is insufficient (very large images). bits() would then be null and get_pixels()
+         *       would write through it.
          */
-        if (result.isNull())
+        QImage result;
+        if (!QImageIOHandler::allocateImage(QSize(width, height), QImage::Format_RGB32, &result))
         {
             qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot allocate a" << width << "x" << height << "image.";
             return false;
@@ -189,21 +274,18 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
             return false;
         }
 
-        const QSize outputSize = displaySize(width, height, pixelAspectRatio);
-        if (outputSize != result.size())
+        if (targetSize != result.size())
         {
-            result = result.scaled(outputSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            QImage scaled = result.scaled(targetSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            if (scaled.isNull())
+            {
+                qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot scale the image to" << targetSize << ".";
+                return false;
+            }
+            result = scaled;
         }
 
-        if (_scaledSize.isValid())
-        {
-            qDebug() << "[QtAliceVisionImageIO] _scaledSize: " << _scaledSize.width() << "x" << _scaledSize.height();
-            *image = result.scaled(_scaledSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        }
-        else
-        {
-            *image = result;
-        }
+        *image = result;
         return true;
     }
     catch (const std::exception& e)
