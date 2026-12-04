@@ -159,8 +159,27 @@ QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
         qDebug("[QtAliceVisionImageIO] Read image failed (not a FileDevice).");
         return QImageIOHandler::option(option);
     }
-    std::string path = d->fileName().toStdString();
-    oiio::ImageSpec spec = aliceVision::image::readImageSpec(path);
+    const std::string path = d->fileName().toStdString();
+
+    /**
+     * @note readImageSpec() throws when the file cannot be opened (deleted, unreadable or corrupted file).
+     *       Exceptions must not propagate through Qt, so fall back to the default handler behavior.
+     */
+    oiio::ImageSpec spec;
+    try
+    {
+        spec = aliceVision::image::readImageSpec(path);
+    }
+    catch (const std::exception& e)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Failed to read image spec:" << e.what();
+        return QImageIOHandler::option(option);
+    }
+    catch (...)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Failed to read image spec with unknown exception.";
+        return QImageIOHandler::option(option);
+    }
 
     if (option == Size)
     {
