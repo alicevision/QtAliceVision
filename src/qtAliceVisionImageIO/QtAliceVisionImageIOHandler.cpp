@@ -98,6 +98,15 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
 
         qDebug() << "[QtAliceVisionImageIO] create output QImage";
         QImage result(inSpec.width, inSpec.height, QImage::Format_RGB32);
+        /**
+         * @note QImage allocation fails for invalid dimensions or when memory is insufficient (very large images).
+         *       bits() would then be null and get_pixels() would write through it.
+         */
+        if (result.isNull())
+        {
+            qWarning() << "[QtAliceVisionImageIO] Read image failed: cannot allocate a" << inSpec.width << "x" << inSpec.height << "image.";
+            return false;
+        }
 
         qDebug() << "[QtAliceVisionImageIO] shuffle channels";
         const int nchannels = 4;
