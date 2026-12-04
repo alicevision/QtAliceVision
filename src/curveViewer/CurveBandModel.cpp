@@ -77,7 +77,7 @@ QHash<int, QByteArray> CurveBandModel::roleNames() const
     };
 }
 
-int CurveBandModel::addBand(const QString& name, const QList<double>& xs, const QVariantList& colors)
+int CurveBandModel::addBand(const QString& name, const QList<double>& xs, const QVariantList& colors, const QString& group)
 {
     if (xs.size() != colors.size())
     {
@@ -91,7 +91,7 @@ int CurveBandModel::addBand(const QString& name, const QList<double>& xs, const 
     {
         rgbs.push_back(toPremultiplied(color.value<QColor>()));
     }
-    return insertBand(name, xs, rgbs);
+    return insertBand(name, xs, rgbs, group);
 }
 
 int CurveBandModel::addBandFromValues(const QString& name,
@@ -99,7 +99,8 @@ int CurveBandModel::addBandFromValues(const QString& name,
                                       const QList<double>& values,
                                       const QVariantList& gradient,
                                       double min,
-                                      double max)
+                                      double max,
+                                      const QString& group)
 {
     if (xs.size() != values.size())
     {
@@ -156,10 +157,10 @@ int CurveBandModel::addBandFromValues(const QString& name,
         const double t = max > min ? (v - min) / (max - min) : 0.5;
         rgbs.push_back(toPremultiplied(gradientColor(stops, t)));
     }
-    return insertBand(name, xs, rgbs);
+    return insertBand(name, xs, rgbs, group);
 }
 
-int CurveBandModel::insertBand(const QString& name, const QList<double>& xs, const std::vector<QRgb>& colors)
+int CurveBandModel::insertBand(const QString& name, const QList<double>& xs, const std::vector<QRgb>& colors, const QString& group)
 {
     // Keep only finite abscissas, sorted by increasing x
     std::vector<std::size_t> order;
@@ -177,6 +178,7 @@ int CurveBandModel::insertBand(const QString& name, const QList<double>& xs, con
     Band b;
     b.id = _nextId++;
     b.name = name;
+    b.group = group;
     b.x.reserve(order.size());
     b.colors.reserve(order.size());
     for (const std::size_t i : order)
@@ -216,6 +218,18 @@ void CurveBandModel::removeBand(int row)
     _bands.erase(_bands.begin() + row);
     endRemoveRows();
     Q_EMIT countChanged();
+}
+
+void CurveBandModel::removeGroup(const QString& group)
+{
+    // Back to front: the rows before the removed one keep their index
+    for (int row = rowCount() - 1; row >= 0; --row)
+    {
+        if (_bands[static_cast<std::size_t>(row)].group == group)
+        {
+            removeBand(row);
+        }
+    }
 }
 
 void CurveBandModel::clear()
