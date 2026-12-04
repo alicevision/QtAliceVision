@@ -29,13 +29,25 @@ QtAliceVisionImageIOPlugin::~QtAliceVisionImageIOPlugin() {}
 
 QImageIOPlugin::Capabilities QtAliceVisionImageIOPlugin::capabilities(QIODevice* device, const QByteArray& format) const
 {
-    QFileDevice* d = dynamic_cast<QFileDevice*>(device);
-    if (!d)
-        return QImageIOPlugin::Capabilities();
+    /**
+     * @note Qt calls this function without a device to query the formats the plugin supports
+     *       (e.g. QImageReader::supportedImageFormats()): the answer then only depends on the format.
+     *       With a device, only regular files are supported, as the handler reads the image from its path.
+     */
+    if (device)
+    {
+        QFileDevice* d = dynamic_cast<QFileDevice*>(device);
+        if (!d)
+        {
+            return QImageIOPlugin::Capabilities();
+        }
 
-    const std::string path = d->fileName().toStdString();
-    if (path.empty() || path[0] == ':')
-        return QImageIOPlugin::Capabilities();
+        const std::string path = d->fileName().toStdString();
+        if (path.empty() || path[0] == ':')
+        {
+            return QImageIOPlugin::Capabilities();
+        }
+    }
 
 #ifdef QT_ALICEVISIONIMAGEIO_USE_FORMATS_BLACKLIST
     // For performance sake, let Qt handle natively some formats.
