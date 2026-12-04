@@ -15,9 +15,49 @@
 #include <aliceVision/image/io.hpp>
 #include <aliceVision/image/pixelTypes.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <exception>
 #include <iostream>
+#include <limits>
 #include <memory>
+
+namespace {
+
+/**
+ * @brief Compute the size at which an image is displayed once its pixel aspect ratio is applied.
+ * @param[in] width Stored image width, in pixels.
+ * @param[in] height Stored image height, in pixels.
+ * @param[in] pixelAspectRatio Ratio between the displayed width and the stored width of a pixel.
+ * @return The stored size with the width stretched by @p pixelAspectRatio, or an invalid QSize if
+ *         @p width or @p height is not positive.
+ * @note The pixel aspect ratio comes from untrusted file metadata. A non-finite or non-positive value is
+ *       ignored, and other values are clamped to [minPixelAspectRatio, maxPixelAspectRatio]. The displayed
+ *       width is at least 1 pixel and at most INT_MAX, so the conversion to int cannot overflow.
+ *       Both option(Size) and read() use this function so that the announced size matches the returned image.
+ */
+QSize displaySize(int width, int height, float pixelAspectRatio)
+{
+    /** @brief Smallest pixel aspect ratio applied; smaller values from the metadata are clamped to it. */
+    constexpr double minPixelAspectRatio = 0.1;
+    /** @brief Largest pixel aspect ratio applied; larger values from the metadata are clamped to it. */
+    constexpr double maxPixelAspectRatio = 10.0;
+
+    if (width <= 0 || height <= 0)
+    {
+        return QSize();
+    }
+    if (!std::isfinite(pixelAspectRatio) || pixelAspectRatio <= 0.0f || pixelAspectRatio == 1.0f)
+    {
+        return QSize(width, height);
+    }
+    const double ratio = std::clamp(static_cast<double>(pixelAspectRatio), minPixelAspectRatio, maxPixelAspectRatio);
+    const double displayWidth = std::round(static_cast<double>(width) * ratio);
+    const double maxWidth = static_cast<double>(std::numeric_limits<int>::max());
+    return QSize(static_cast<int>(std::clamp(displayWidth, 1.0, maxWidth)), height);
+}
+
+}  // namespace
 
 QtAliceVisionImageIOHandler::QtAliceVisionImageIOHandler() { qDebug() << "[QtAliceVisionImageIO] QtAliceVisionImageIOHandler"; }
 
@@ -149,10 +189,10 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
             return false;
         }
 
-        if (pixelAspectRatio != 1.0f)
+        const QSize outputSize = displaySize(width, height, pixelAspectRatio);
+        if (outputSize != result.size())
         {
-            QSize newSize(static_cast<int>(static_cast<float>(width) * pixelAspectRatio), height);
-            result = result.scaled(newSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            result = result.scaled(outputSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
 
         if (_scaledSize.isValid())
@@ -241,7 +281,10 @@ QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
 
     if (option == Size)
     {
-        return QSize(spec.width, spec.height);
+        /**
+         * @note read() stretches the image by its pixel aspect ratio, so the announced size must include it.
+         */
+        return displaySize(spec.width, spec.height, spec.get_float_attribute("PixelAspectRatio", 1.0f));
     }
     else if (option == ImageTransformation)
     {
