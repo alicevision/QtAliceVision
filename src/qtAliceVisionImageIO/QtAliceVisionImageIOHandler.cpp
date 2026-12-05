@@ -153,6 +153,20 @@ bool QtAliceVisionImageIOHandler::supportsOption(ImageOption option) const
 
 QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
 {
+    if (option == ScaledSize)
+    {
+        return _scaledSize;
+    }
+
+    /**
+     * @note Only Size and ImageTransformation come from the file metadata: answer other options
+     *       without opening the file.
+     */
+    if (option != Size && option != ImageTransformation)
+    {
+        return QImageIOHandler::option(option);
+    }
+
     QFileDevice* d = dynamic_cast<QFileDevice*>(device());
     if (!d)
     {
