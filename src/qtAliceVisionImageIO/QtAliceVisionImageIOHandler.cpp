@@ -62,6 +62,16 @@ bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
 
 bool QtAliceVisionImageIOHandler::read(QImage* image)
 {
+    /**
+     * @note Check the output pointer before decoding, instead of decoding the whole image and then
+     *       dereferencing a null pointer.
+     */
+    if (!image)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Read image failed: null output image.";
+        return false;
+    }
+
     QFileDevice* d = dynamic_cast<QFileDevice*>(device());
     if (!d)
     {
