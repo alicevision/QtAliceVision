@@ -3,6 +3,7 @@
 #include <QDataStream>
 #include <QDebug>
 #include <QFileDevice>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QImage>
 #include <QImageReader>
@@ -22,6 +23,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <string>
 
 namespace {
 
@@ -107,20 +109,63 @@ bool checkReadSizes(const QSize& sourceSize, const QSize& targetSize)
     return true;
 }
 
+/**
+ * @brief List the file extensions OpenImageIO associates with a format.
+ * @param[in] formatName OpenImageIO format name, as returned by ImageInput::format_name() (e.g. "openexr").
+ * @return The lower-case extensions of @p formatName without the leading dot (e.g. "exr", "sxr", "mxr"),
+ *         in OpenImageIO order, or an empty list if the format is unknown.
+ * @note Parses the global "extension_list" attribute, formatted as "format:ext,ext;format:ext,...".
+ */
+QStringList extensionsOfFormat(const std::string& formatName)
+{
+    const QString extensionList = QString::fromStdString(oiio::get_string_attribute("extension_list"));
+    const QString name = QString::fromStdString(formatName);
+    for (const QString& entry : extensionList.split(';', Qt::SkipEmptyParts))
+    {
+        const qsizetype separator = entry.indexOf(':');
+        if (separator < 0 || entry.left(separator).compare(name, Qt::CaseInsensitive) != 0)
+        {
+            continue;
+        }
+        QStringList extensions = entry.mid(separator + 1).toLower().split(',', Qt::SkipEmptyParts);
+        for (QString& extension : extensions)
+        {
+            extension = extension.trimmed();
+        }
+        return extensions;
+    }
+    return QStringList();
+}
+
 }  // namespace
 
-QtAliceVisionImageIOHandler::QtAliceVisionImageIOHandler() { qDebug() << "[QtAliceVisionImageIO] QtAliceVisionImageIOHandler"; }
+QtAliceVisionImageIOHandler::QtAliceVisionImageIOHandler(const QStringList& supportedFormats)
+  : _supportedFormats(supportedFormats)
+{
+    qDebug() << "[QtAliceVisionImageIO] QtAliceVisionImageIOHandler";
+}
 
 QtAliceVisionImageIOHandler::~QtAliceVisionImageIOHandler() {}
 
 bool QtAliceVisionImageIOHandler::canRead() const
 {
-    if (canRead(device()))
+    /**
+     * @note QImageReader::format() returns the handler format after canRead(): it must stay a format key
+     *       Qt routes to this plugin, so that the caller can read the file again with that format.
+     *       An explicit format is kept; without one, name the format identified from the content.
+     */
+    if (!format().isEmpty())
     {
-        setFormat(name());
-        return true;
+        return canRead(device());
     }
-    return false;
+
+    const QByteArray detectedFormat = formatFromContent(device(), _supportedFormats);
+    if (detectedFormat.isEmpty())
+    {
+        return false;
+    }
+    setFormat(detectedFormat);
+    return true;
 }
 
 bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
@@ -136,7 +181,12 @@ bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
     auto input = oiio::ImageInput::create(path);
     if (!input)
     {
-        qDebug() << "[QtAliceVisionImageIO] Cannot read: failed to create image input";
+        /**
+         * @note A failed create() leaves a global OpenImageIO error message, reported at exit if never
+         *       retrieved: retrieve it.
+         */
+        const std::string error = oiio::geterror();
+        qDebug() << "[QtAliceVisionImageIO] Cannot read: failed to create image input:" << error.c_str();
         return false;
     }
 
@@ -148,6 +198,59 @@ bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
 
     qDebug() << "[QtAliceVisionImageIO] Can read file: " << d->fileName();
     return true;
+}
+
+QByteArray QtAliceVisionImageIOHandler::formatFromContent(QIODevice* device, const QStringList& supportedFormats)
+{
+    QFileDevice* d = dynamic_cast<QFileDevice*>(device);
+    if (!d)
+    {
+        return QByteArray();
+    }
+    const std::string path = d->fileName().toStdString();
+
+    try
+    {
+        auto input = oiio::ImageInput::create(path);
+        if (!input)
+        {
+            /**
+             * @note A failed create() leaves a global OpenImageIO error message, reported at exit if never
+             *       retrieved. Unrecognized content is an expected answer here: retrieve and discard it.
+             */
+            const std::string error = oiio::geterror();
+            qDebug() << "[QtAliceVisionImageIO] No OpenImageIO reader for the content:" << error.c_str();
+            return QByteArray();
+        }
+        if (!input->valid_file(path))
+        {
+            return QByteArray();
+        }
+
+        const QStringList extensions = extensionsOfFormat(input->format_name());
+        const QString suffix = QFileInfo(d->fileName()).suffix().toLower();
+        if (extensions.contains(suffix) && supportedFormats.contains(suffix, Qt::CaseInsensitive))
+        {
+            return suffix.toLatin1();
+        }
+        for (const QString& extension : extensions)
+        {
+            if (supportedFormats.contains(extension, Qt::CaseInsensitive))
+            {
+                return extension.toLatin1();
+            }
+        }
+        qDebug() << "[QtAliceVisionImageIO] Content format not supported:" << input->format_name();
+    }
+    catch (const std::exception& e)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Failed to identify the image format:" << e.what();
+    }
+    catch (...)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Failed to identify the image format with unknown exception.";
+    }
+    return QByteArray();
 }
 
 bool QtAliceVisionImageIOHandler::read(QImage* image)
