@@ -207,21 +207,38 @@ bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
         return false;
     }
 
-    auto input = oiio::ImageInput::create(path);
-    if (!input)
+    /**
+     * @note Qt calls this function through canRead(): OpenImageIO exceptions must not propagate into Qt,
+     *       so report the file as unreadable instead.
+     */
+    try
     {
-        /**
-         * @note A failed create() leaves a global OpenImageIO error message, reported at exit if never
-         *       retrieved: retrieve it.
-         */
-        const std::string error = oiio::geterror();
-        qDebug() << "[QtAliceVisionImageIO] Cannot read: failed to create image input:" << error.c_str();
+        auto input = oiio::ImageInput::create(path);
+        if (!input)
+        {
+            /**
+             * @note A failed create() leaves a global OpenImageIO error message, reported at exit if never
+             *       retrieved: retrieve it.
+             */
+            const std::string error = oiio::geterror();
+            qDebug() << "[QtAliceVisionImageIO] Cannot read: failed to create image input:" << error.c_str();
+            return false;
+        }
+
+        if (!(input->valid_file(path)))
+        {
+            qDebug() << "[QtAliceVisionImageIO] Cannot read: invalid file";
+            return false;
+        }
+    }
+    catch (const std::exception& e)
+    {
+        qWarning() << "[QtAliceVisionImageIO] Cannot read:" << e.what();
         return false;
     }
-
-    if (!(input->valid_file(path)))
+    catch (...)
     {
-        qDebug() << "[QtAliceVisionImageIO] Cannot read: invalid file";
+        qWarning() << "[QtAliceVisionImageIO] Cannot read: unknown exception.";
         return false;
     }
 
