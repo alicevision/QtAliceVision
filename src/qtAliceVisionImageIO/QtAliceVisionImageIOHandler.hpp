@@ -68,4 +68,31 @@ class QtAliceVisionImageIOHandler : public QImageIOHandler
      * @brief Lower-case format keys the plugin handles, given at construction.
      */
     QStringList _supportedFormats;
+
+    /**
+     * @brief Path of the image read by the last successful read(), empty before.
+     *
+     * read() moves the device to its end, after the image data, so readablePath() refuses
+     * it afterwards: option() uses this path, through pathOfReadImage(), to answer for the
+     * image read. Cleared at the start of each read().
+     */
+    std::string _readPath;
+
+    /**
+     * @brief Device of the image read by the last successful read(), nullptr before.
+     *
+     * Only compared with device(), never dereferenced: it identifies the device read, as
+     * QImageIOHandler::setDevice() is not virtual and cannot reset _readPath.
+     */
+    QIODevice* _readDevice = nullptr;
+
+    /**
+     * @brief Path of the image read by the last successful read(), if the device is still
+     *        where read() left it.
+     *
+     * @return _readPath if device() is the device read (_readDevice), on the same file,
+     *         and still at its end, as read() left it. Empty otherwise: no image was read,
+     *         the last read() failed, or the device was changed or moved since.
+     */
+    std::string pathOfReadImage() const;
 };

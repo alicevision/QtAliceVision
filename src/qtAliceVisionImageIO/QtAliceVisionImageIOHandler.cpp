@@ -281,8 +281,28 @@ QByteArray QtAliceVisionImageIOHandler::formatFromContent(QIODevice* device, con
     return QByteArray();
 }
 
+std::string QtAliceVisionImageIOHandler::pathOfReadImage() const
+{
+    if (_readPath.empty() || device() != _readDevice)
+    {
+        return std::string();
+    }
+    QFileDevice* d = dynamic_cast<QFileDevice*>(device());
+    if (!d || d->fileName().toStdString() != _readPath || d->pos() != d->size())
+    {
+        return std::string();
+    }
+    return _readPath;
+}
+
 bool QtAliceVisionImageIOHandler::read(QImage* image)
 {
+    /**
+     * @note Forget the previous image first, so that option() never answers for it after a failed read().
+     */
+    _readPath.clear();
+    _readDevice = nullptr;
+
     /**
      * @note Check the output pointer before decoding, instead of decoding the whole image and then
      *       dereferencing a null pointer.
@@ -416,6 +436,18 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
         }
 
         *image = result;
+
+        /**
+         * @note Qt expects a handler to leave the device after the image data it read. The file holds a single
+         *       image read from its path, so move the device to its end. option() then answers from _readPath,
+         *       as QImageReader queries options of the image after read() (e.g. ImageTransformation).
+         */
+        _readPath = path;
+        _readDevice = device();
+        if (!device()->seek(device()->size()))
+        {
+            qWarning() << "[QtAliceVisionImageIO] Cannot move the device after the image data.";
+        }
         return true;
     }
     catch (const std::exception& e)
@@ -463,7 +495,14 @@ QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
         return QImageIOHandler::option(option);
     }
 
-    const std::string path = readablePath(device());
+    /**
+     * @note After read(), the device is at the end of the file: answer for the image read, from its path.
+     */
+    std::string path = readablePath(device());
+    if (path.empty())
+    {
+        path = pathOfReadImage();
+    }
     if (path.empty())
     {
         qDebug("[QtAliceVisionImageIO] Read image options failed: the device is not a file positioned at its start.");
