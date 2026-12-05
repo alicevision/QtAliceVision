@@ -3,7 +3,6 @@
 #include "QtAliceVisionImageIOPluginKeys.hpp"
 
 #include <QDebug>
-#include <QFileDevice>
 
 #include <aliceVision/image/io.hpp>
 
@@ -48,21 +47,12 @@ QImageIOPlugin::Capabilities QtAliceVisionImageIOPlugin::capabilities(QIODevice*
     /**
      * @note Qt calls this function without a device to query the formats the plugin supports
      *       (e.g. QImageReader::supportedImageFormats()): the answer then only depends on the format.
-     *       With a device, only regular files are supported, as the handler reads the image from its path.
+     *       With a device, only files positioned at their start are supported, as the handler reads the image
+     *       from its path (QtAliceVisionImageIOHandler::readablePath()).
      */
-    if (device)
+    if (device && QtAliceVisionImageIOHandler::readablePath(device).empty())
     {
-        QFileDevice* d = dynamic_cast<QFileDevice*>(device);
-        if (!d)
-        {
-            return QImageIOPlugin::Capabilities();
-        }
-
-        const std::string path = d->fileName().toStdString();
-        if (path.empty() || path[0] == ':')
-        {
-            return QImageIOPlugin::Capabilities();
-        }
+        return QImageIOPlugin::Capabilities();
     }
 
 #ifdef QT_ALICEVISIONIMAGEIO_USE_FORMATS_BLACKLIST

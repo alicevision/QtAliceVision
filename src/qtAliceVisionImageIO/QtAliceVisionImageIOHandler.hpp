@@ -5,6 +5,8 @@
 #include <QImageIOHandler>
 #include <QStringList>
 
+#include <string>
+
 class QtAliceVisionImageIOHandler : public QImageIOHandler
 {
   public:
@@ -23,6 +25,20 @@ class QtAliceVisionImageIOHandler : public QImageIOHandler
     QByteArray name() const;
 
     static bool canRead(QIODevice* device);
+
+    /**
+     * @brief Path of the file to read for @p device, if the handler can read it faithfully.
+     *
+     * The handler reads images from a file path, while Qt expects the image data at the
+     * current device position: the path only matches that data when the device is a file
+     * positioned at its start. Every method that turns a device into a path goes through
+     * this function.
+     *
+     * @param[in] device the device to check, may be nullptr.
+     * @return the file name if @p device is a QFileDevice on a file, other than a Qt
+     *         resource (path starting with ':'), positioned at its start. Empty otherwise.
+     */
+    static std::string readablePath(QIODevice* device);
 
     /**
      * @brief Identify the format of the image held by @p device from its content.

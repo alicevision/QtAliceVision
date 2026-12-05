@@ -41,22 +41,23 @@ namespace {
  */
 QSize displaySize(int width, int height, float pixelAspectRatio)
 {
-    /** @brief Smallest pixel aspect ratio applied; smaller values from the metadata are clamped to it. */
     constexpr double minPixelAspectRatio = 0.1;
-    /** @brief Largest pixel aspect ratio applied; larger values from the metadata are clamped to it. */
     constexpr double maxPixelAspectRatio = 10.0;
 
     if (width <= 0 || height <= 0)
     {
         return QSize();
     }
+
     if (!std::isfinite(pixelAspectRatio) || pixelAspectRatio <= 0.0f || pixelAspectRatio == 1.0f)
     {
         return QSize(width, height);
     }
+
     const double ratio = std::clamp(static_cast<double>(pixelAspectRatio), minPixelAspectRatio, maxPixelAspectRatio);
     const double displayWidth = std::round(static_cast<double>(width) * ratio);
     const double maxWidth = static_cast<double>(std::numeric_limits<int>::max());
+   
     return QSize(static_cast<int>(std::clamp(displayWidth, 1.0, maxWidth)), height);
 }
 
@@ -73,14 +74,17 @@ bool fitsAllocationLimit(const QSize& size)
     {
         return false;
     }
+
     const int limitMB = QImageReader::allocationLimit();
     if (limitMB <= 0)
     {
         return true;
     }
+
     /** @note Format_RGB32 uses 4 bytes per pixel, and its 32-bit aligned rows have no padding. */
     const qint64 bytesPerLine = static_cast<qint64>(size.width()) * 4;
     const qint64 limitBytes = static_cast<qint64>(limitMB) << 20;
+    
     return static_cast<qint64>(size.height()) <= limitBytes / bytesPerLine;
 }
 
@@ -168,16 +172,41 @@ bool QtAliceVisionImageIOHandler::canRead() const
     return true;
 }
 
-bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
+std::string QtAliceVisionImageIOHandler::readablePath(QIODevice* device)
 {
     QFileDevice* d = dynamic_cast<QFileDevice*>(device);
     if (!d)
+    {
+        return std::string();
+    }
+
+    const std::string path = d->fileName().toStdString();
+    if (path.empty() || path[0] == ':')
+    {
+        return std::string();
+    }
+
+    /**
+     * @note Qt expects the image data at the current device position. The file is read from its path, i.e.
+     *       from its start, so a device positioned elsewhere would be read from different data than Qt asks for.
+     */
+    if (d->pos() != 0)
+    {
+        qDebug() << "[QtAliceVisionImageIO] Device not at the start of the file (position" << d->pos() << "):" << d->fileName();
+        return std::string();
+    }
+    return path;
+}
+
+bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
+{
+    const std::string path = readablePath(device);
+    if (path.empty())
     {
         qDebug() << "[QtAliceVisionImageIO] Cannot read: invalid device";
         return false;
     }
 
-    const std::string path = d->fileName().toStdString();
     auto input = oiio::ImageInput::create(path);
     if (!input)
     {
@@ -196,18 +225,17 @@ bool QtAliceVisionImageIOHandler::canRead(QIODevice* device)
         return false;
     }
 
-    qDebug() << "[QtAliceVisionImageIO] Can read file: " << d->fileName();
+    qDebug() << "[QtAliceVisionImageIO] Can read file: " << path.c_str();
     return true;
 }
 
 QByteArray QtAliceVisionImageIOHandler::formatFromContent(QIODevice* device, const QStringList& supportedFormats)
 {
-    QFileDevice* d = dynamic_cast<QFileDevice*>(device);
-    if (!d)
+    const std::string path = readablePath(device);
+    if (path.empty())
     {
         return QByteArray();
     }
-    const std::string path = d->fileName().toStdString();
 
     try
     {
@@ -228,7 +256,7 @@ QByteArray QtAliceVisionImageIOHandler::formatFromContent(QIODevice* device, con
         }
 
         const QStringList extensions = extensionsOfFormat(input->format_name());
-        const QString suffix = QFileInfo(d->fileName()).suffix().toLower();
+        const QString suffix = QFileInfo(QString::fromStdString(path)).suffix().toLower();
         if (extensions.contains(suffix) && supportedFormats.contains(suffix, Qt::CaseInsensitive))
         {
             return suffix.toLatin1();
@@ -265,13 +293,12 @@ bool QtAliceVisionImageIOHandler::read(QImage* image)
         return false;
     }
 
-    QFileDevice* d = dynamic_cast<QFileDevice*>(device());
-    if (!d)
+    const std::string path = readablePath(device());
+    if (path.empty())
     {
-        qWarning() << "[QtAliceVisionImageIO] Read image failed (not a FileDevice).";
+        qWarning() << "[QtAliceVisionImageIO] Read image failed: the device is not a file positioned at its start.";
         return false;
     }
-    const std::string path = d->fileName().toStdString();
 
     qDebug() << "[QtAliceVisionImageIO] Read image: " << path.c_str();
     aliceVision::image::Image<aliceVision::image::RGBColor> img;
@@ -436,13 +463,12 @@ QVariant QtAliceVisionImageIOHandler::option(ImageOption option) const
         return QImageIOHandler::option(option);
     }
 
-    QFileDevice* d = dynamic_cast<QFileDevice*>(device());
-    if (!d)
+    const std::string path = readablePath(device());
+    if (path.empty())
     {
-        qDebug("[QtAliceVisionImageIO] Read image failed (not a FileDevice).");
+        qDebug("[QtAliceVisionImageIO] Read image options failed: the device is not a file positioned at its start.");
         return QImageIOHandler::option(option);
     }
-    const std::string path = d->fileName().toStdString();
 
     /**
      * @note readImageSpec() throws when the file cannot be opened (deleted, unreadable or corrupted file).
