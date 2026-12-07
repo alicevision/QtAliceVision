@@ -7,6 +7,7 @@
 #include <QRunnable>
 #include <QUrl>
 #include <QtCharts/QLineSeries>
+#include <QtQml/qqmlregistration.h>
 
 #include <aliceVision/sfm/sfmStatistics.hpp>
 #include <aliceVision/utils/Histogram.hpp>
@@ -17,6 +18,7 @@ namespace qtAliceVision {
 class MViewStats : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     /// ViewID to consider
     Q_PROPERTY(quint32 viewId MEMBER _viewId NOTIFY viewIdChanged)
     /// Pointer to sfmData

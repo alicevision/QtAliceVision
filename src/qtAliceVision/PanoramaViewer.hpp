@@ -10,6 +10,7 @@
 #include <QUrl>
 #include <QVariant>
 #include <QVector4D>
+#include <QtQml/qqmlregistration.h>
 
 #include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/types.hpp>
@@ -25,6 +26,7 @@ namespace qtAliceVision {
 class PanoramaViewer : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QSize sourceSize READ sourceSize NOTIFY sourceSizeChanged)
 
     Q_PROPERTY(qtAliceVision::MSfMData* msfmData READ getMSfmData WRITE setMSfmData NOTIFY sfmDataChanged)

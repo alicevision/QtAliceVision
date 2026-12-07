@@ -7,6 +7,7 @@
 #include <QRunnable>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
 
 #include <map>
 #include <vector>
@@ -35,6 +36,7 @@ using FeaturesPerViewPerDesc = std::map<std::string, std::map<aliceVision::Index
 class MFeatures : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     /// Data properties
 

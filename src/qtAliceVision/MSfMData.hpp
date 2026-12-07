@@ -3,6 +3,7 @@
 #include <QQuickItem>
 #include <QRunnable>
 #include <QUrl>
+#include <QtQml/qqmlregistration.h>
 
 #include <aliceVision/sfmData/SfMData.hpp>
 
@@ -31,6 +32,7 @@ namespace qtAliceVision {
 class MSfMData : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     /// Data properties
 

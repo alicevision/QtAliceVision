@@ -5,6 +5,7 @@
 #include <QUrl>
 #include <QtCharts/QBoxSet>
 #include <QtCharts/QLineSeries>
+#include <QtQml/qqmlregistration.h>
 
 #include <aliceVision/sfm/sfmStatistics.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
@@ -18,6 +19,7 @@ namespace qtAliceVision {
 class MSfMDataStats : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     /// Pointer to sfmData
     Q_PROPERTY(qtAliceVision::MSfMData* msfmData READ getMSfmData WRITE setMSfmData NOTIFY sfmDataChanged)

@@ -12,6 +12,7 @@
 #include <QVariant>
 #include <QVector4D>
 #include <QList>
+#include <QtQml/qqmlregistration.h>
 
 #include <memory>
 #include <string>
@@ -25,6 +26,7 @@ namespace qtAliceVision {
 class FloatImageViewer : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
     // Q_PROPERTIES
     Q_PROPERTY(QUrl source MEMBER _source NOTIFY sourceChanged)
 

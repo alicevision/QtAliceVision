@@ -6,6 +6,7 @@
 #include <QRunnable>
 #include <QList>
 #include <QVariant>
+#include <QtQml/qqmlregistration.h>
 
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@ namespace qtAliceVision {
 class MTracks : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     /// Data properties
 

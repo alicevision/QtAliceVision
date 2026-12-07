@@ -6,6 +6,7 @@
 #include <QQuickItem>
 #include <QSGGeometryNode>
 #include <QVariant>
+#include <QtQml/qqmlregistration.h>
 
 #include <memory>
 
@@ -18,6 +19,7 @@ namespace qtAliceVision {
 class PhongImageViewer : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     // file paths
     Q_PROPERTY(QUrl sourcePath MEMBER _sourcePath NOTIFY sourcePathChanged)

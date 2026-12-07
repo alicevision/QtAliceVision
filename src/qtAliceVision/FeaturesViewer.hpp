@@ -7,6 +7,7 @@
 
 #include <QQuickItem>
 #include <QSGGeometry>
+#include <QtQml/qqmlregistration.h>
 
 #include <vector>
 #include <unordered_map>
@@ -68,6 +69,7 @@ class MReconstruction
 class FeaturesViewer : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     /// Display properties
 

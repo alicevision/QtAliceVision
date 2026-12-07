@@ -5,6 +5,7 @@
 #include <QQuickItem>
 #include <QSGGeometry>
 #include <QVariant>
+#include <QtQml/qqmlregistration.h>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@ namespace qtAliceVision {
 class Surface : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     // Q_PROPERTIES
 
