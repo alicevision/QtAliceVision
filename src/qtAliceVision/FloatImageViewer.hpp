@@ -2,8 +2,8 @@
 
 #include "FloatTexture.hpp"
 #include "Surface.hpp"
-#include "SequenceCache.hpp"
-#include "SingleImageLoader.hpp"
+#include "AsyncLoader/SequenceCache.hpp"
+#include "SyncLoader/SingleImageLoader.hpp"
 
 #include <aliceVision/image/all.hpp>
 #include <QQuickItem>

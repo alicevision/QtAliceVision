@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ImageServer.hpp"
+#include "../AsyncLoader/ImageServer.hpp"
 
 #include <QObject>
 #include <QRunnable>

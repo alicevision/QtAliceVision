@@ -8,7 +8,7 @@
  */
 
 #include "FloatImageViewer.hpp"
-#include "ImageServer.hpp"
+#include "AsyncLoader/ImageServer.hpp"
 #include "MSfMData.hpp"
 #include "Surface.hpp"
 

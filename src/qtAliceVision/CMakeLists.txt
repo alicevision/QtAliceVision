@@ -1,11 +1,8 @@
 # Headers installed for the projects that build on top of the plugin
 set(PLUGIN_HEADERS
-    AsyncFetcher.hpp
     FeaturesViewer.hpp
     FloatImageViewer.hpp
     FloatTexture.hpp
-    ImageCache.hpp
-    ImageServer.hpp
     MFeatures.hpp
     MSfMData.hpp
     MSfMDataStats.hpp
@@ -14,9 +11,20 @@ set(PLUGIN_HEADERS
     Painter.hpp
     PanoramaViewer.hpp
     PhongImageViewer.hpp
-    SequenceCache.hpp
-    SingleImageLoader.hpp
     Surface.hpp
+)
+
+# Asynchronous image loading: image server interface, image cache and its background fetcher
+set(ASYNCLOADER_HEADERS
+    AsyncLoader/AsyncFetcher.hpp
+    AsyncLoader/ImageCache.hpp
+    AsyncLoader/ImageServer.hpp
+    AsyncLoader/SequenceCache.hpp
+)
+
+# Synchronous image loading: one image at a time, served through the same image server interface
+set(SYNCLOADER_HEADERS
+    SyncLoader/SingleImageLoader.hpp
 )
 
 # QML module "AliceVision": types are registered from their QML_ELEMENT declarations,
@@ -30,12 +38,16 @@ qt_add_qml_module(qtAliceVisionPlugin
     NO_PLUGIN_OPTIONAL
     SOURCES
         ${PLUGIN_HEADERS}
+        ${ASYNCLOADER_HEADERS}
+        ${SYNCLOADER_HEADERS}
         plugin.cpp
-        AsyncFetcher.cpp
+        AsyncLoader/AsyncFetcher.cpp
+        AsyncLoader/ImageCache.cpp
+        AsyncLoader/SequenceCache.cpp
+        SyncLoader/SingleImageLoader.cpp
         FeaturesViewer.cpp
         FloatImageViewer.cpp
         FloatTexture.cpp
-        ImageCache.cpp
         MFeatures.cpp
         MSfMData.cpp
         MSfMDataStats.cpp
@@ -44,8 +56,6 @@ qt_add_qml_module(qtAliceVisionPlugin
         Painter.cpp
         PanoramaViewer.cpp
         PhongImageViewer.cpp
-        SequenceCache.cpp
-        SingleImageLoader.cpp
         Surface.cpp
 )
 
@@ -102,4 +112,12 @@ install(FILES
 
 install(FILES ${PLUGIN_HEADERS}
     DESTINATION include/qtAliceVision
+)
+
+install(FILES ${ASYNCLOADER_HEADERS}
+    DESTINATION include/qtAliceVision/AsyncLoader
+)
+
+install(FILES ${SYNCLOADER_HEADERS}
+    DESTINATION include/qtAliceVision/SyncLoader
 )
