@@ -1,5 +1,5 @@
 #include "Surface.hpp"
-#include "../MSfMData.hpp"
+#include "../SfmData/MSfMData.hpp"
 
 #include <aliceVision/camera/Equidistant.hpp>
 #include <aliceVision/camera/IntrinsicBase.hpp>

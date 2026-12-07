@@ -26,7 +26,7 @@ class Surface : public QObject
     QML_ELEMENT
 
     /** The msfmData property needs the complete MSfMData type in the moc-generated code only. */
-    Q_MOC_INCLUDE("MSfMData.hpp")
+    Q_MOC_INCLUDE("SfmData/MSfMData.hpp")
 
     // Q_PROPERTIES
 

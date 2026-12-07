@@ -1,15 +1,31 @@
-# Headers installed for the projects that build on top of the plugin
-set(PLUGIN_HEADERS
-    FeaturesViewer.hpp
-    FloatTexture.hpp
-    MFeatures.hpp
-    MSfMData.hpp
-    MSfMDataStats.hpp
-    MTracks.hpp
-    MViewStats.hpp
-    Painter.hpp
-    PanoramaViewer.hpp
-    PhongImageViewer.hpp
+# Helpers shared by several viewers
+set(COMMON_HEADERS
+    Common/FloatTexture.hpp
+)
+
+# QML models of the AliceVision SfM data: scene, features, tracks and statistics
+set(SFMDATA_HEADERS
+    SfmData/MFeatures.hpp
+    SfmData/MSfMData.hpp
+    SfmData/MSfMDataStats.hpp
+    SfmData/MTracks.hpp
+    SfmData/MViewStats.hpp
+)
+
+# Panorama viewer: QML item assembling the views of a panorama
+set(PANORAMAVIEWER_HEADERS
+    PanoramaViewer/PanoramaViewer.hpp
+)
+
+# Phong image viewer: QML item shading an image with its normal map
+set(PHONGIMAGEVIEWER_HEADERS
+    PhongImageViewer/PhongImageViewer.hpp
+)
+
+# Features viewer: QML item drawing the features, matches and tracks of a view
+set(FEATURESVIEWER_HEADERS
+    FeaturesViewer/FeaturesViewer.hpp
+    FeaturesViewer/Painter.hpp
 )
 
 # Float image viewer: QML item displaying float images on a deformable surface
@@ -41,32 +57,36 @@ qt_add_qml_module(qtAliceVisionPlugin
     NO_GENERATE_PLUGIN_SOURCE
     NO_PLUGIN_OPTIONAL
     SOURCES
-        ${PLUGIN_HEADERS}
+        ${COMMON_HEADERS}
+        ${SFMDATA_HEADERS}
         ${ASYNCLOADER_HEADERS}
         ${SYNCLOADER_HEADERS}
         ${FLOATIMAGEVIEWER_HEADERS}
+        ${FEATURESVIEWER_HEADERS}
+        ${PHONGIMAGEVIEWER_HEADERS}
+        ${PANORAMAVIEWER_HEADERS}
         plugin.cpp
+        Common/FloatTexture.cpp
+        SfmData/MFeatures.cpp
+        SfmData/MSfMData.cpp
+        SfmData/MSfMDataStats.cpp
+        SfmData/MTracks.cpp
+        SfmData/MViewStats.cpp
         AsyncLoader/AsyncFetcher.cpp
         AsyncLoader/ImageCache.cpp
         AsyncLoader/SequenceCache.cpp
         SyncLoader/SingleImageLoader.cpp
         FloatImageViewer/FloatImageViewer.cpp
         FloatImageViewer/Surface.cpp
-        FeaturesViewer.cpp
-        FloatTexture.cpp
-        MFeatures.cpp
-        MSfMData.cpp
-        MSfMDataStats.cpp
-        MTracks.cpp
-        MViewStats.cpp
-        Painter.cpp
-        PanoramaViewer.cpp
-        PhongImageViewer.cpp
+        FeaturesViewer/FeaturesViewer.cpp
+        FeaturesViewer/Painter.cpp
+        PhongImageViewer/PhongImageViewer.cpp
+        PanoramaViewer/PanoramaViewer.cpp
 )
 
 # The generated type registration file includes the QML type headers by file name only
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/qtalicevisionplugin_qmltyperegistrations.cpp
-    PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/FloatImageViewer"
+    PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/FloatImageViewer;${CMAKE_CURRENT_SOURCE_DIR}/FeaturesViewer;${CMAKE_CURRENT_SOURCE_DIR}/SfmData;${CMAKE_CURRENT_SOURCE_DIR}/PhongImageViewer;${CMAKE_CURRENT_SOURCE_DIR}/PanoramaViewer"
 )
 
 if(MSVC)
@@ -90,30 +110,22 @@ target_link_libraries(qtAliceVisionPlugin PRIVATE
     aliceVision_image
 )
 
-# Shaders
+# Shaders: BASE keeps the resource paths flat (:/shaders/FloatImageViewer.vert.qsb).
+# HueGradient.frag is not used here: Meshroom's ColorHue.qml loads it.
 qt_add_shaders(qtAliceVisionPlugin "qtAliceVisionPlugin_shaders"
     BATCHABLE
     PRECOMPILE
     OPTIMIZED
     PREFIX "/shaders"
+    BASE shaders
     FILES
-        FeaturesViewer.vert
-        FeaturesViewer.frag
-        PhongImageViewer.vert
-        PhongImageViewer.frag
-        AttributeItemDelegate.frag
-)
-
-# BASE keeps the resource paths flat (:/shaders/FloatImageViewer.vert.qsb)
-qt_add_shaders(qtAliceVisionPlugin "qtAliceVisionPlugin_floatImageViewer_shaders"
-    BATCHABLE
-    PRECOMPILE
-    OPTIMIZED
-    PREFIX "/shaders"
-    BASE FloatImageViewer
-    FILES
-        FloatImageViewer/FloatImageViewer.vert
-        FloatImageViewer/FloatImageViewer.frag
+        shaders/FeaturesViewer.vert
+        shaders/FeaturesViewer.frag
+        shaders/FloatImageViewer.vert
+        shaders/FloatImageViewer.frag
+        shaders/PhongImageViewer.vert
+        shaders/PhongImageViewer.frag
+        shaders/HueGradient.frag
 )
 
 # Install the plugin shared library
@@ -129,8 +141,8 @@ install(FILES
     DESTINATION qml/AliceVision
 )
 
-install(FILES ${PLUGIN_HEADERS}
-    DESTINATION include/qtAliceVision
+install(FILES ${COMMON_HEADERS}
+    DESTINATION include/qtAliceVision/Common
 )
 
 install(FILES ${ASYNCLOADER_HEADERS}
@@ -143,4 +155,20 @@ install(FILES ${SYNCLOADER_HEADERS}
 
 install(FILES ${FLOATIMAGEVIEWER_HEADERS}
     DESTINATION include/qtAliceVision/FloatImageViewer
+)
+
+install(FILES ${FEATURESVIEWER_HEADERS}
+    DESTINATION include/qtAliceVision/FeaturesViewer
+)
+
+install(FILES ${SFMDATA_HEADERS}
+    DESTINATION include/qtAliceVision/SfmData
+)
+
+install(FILES ${PHONGIMAGEVIEWER_HEADERS}
+    DESTINATION include/qtAliceVision/PhongImageViewer
+)
+
+install(FILES ${PANORAMAVIEWER_HEADERS}
+    DESTINATION include/qtAliceVision/PanoramaViewer
 )

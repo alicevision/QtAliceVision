@@ -9,7 +9,7 @@
 
 #include "FloatImageViewer/FloatImageViewer.hpp"
 #include "AsyncLoader/ImageServer.hpp"
-#include "MSfMData.hpp"
+#include "SfmData/MSfMData.hpp"
 #include "FloatImageViewer/Surface.hpp"
 
 #include <aliceVision/system/Logger.hpp>

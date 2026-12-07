@@ -1,9 +1,9 @@
 #pragma once
 
-#include "FloatImageViewer/FloatImageViewer.hpp"
-#include "FloatTexture.hpp"
-#include "FloatImageViewer/Surface.hpp"
-#include "MSfMData.hpp"
+#include "../FloatImageViewer/FloatImageViewer.hpp"
+#include "../Common/FloatTexture.hpp"
+#include "../FloatImageViewer/Surface.hpp"
+#include "../SfmData/MSfMData.hpp"
 
 #include <QQuickItem>
 #include <QRunnable>

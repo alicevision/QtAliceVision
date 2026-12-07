@@ -1,4 +1,4 @@
-#include <Painter.hpp>
+#include "Painter.hpp"
 
 #include <QSGFlatColorMaterial>
 #include <QSGGeometry>

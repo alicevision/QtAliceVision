@@ -1,6 +1,6 @@
 #include "PanoramaViewer.hpp"
-#include "FloatImageViewer/FloatImageViewer.hpp"
-#include "FloatTexture.hpp"
+#include "../FloatImageViewer/FloatImageViewer.hpp"
+#include "../Common/FloatTexture.hpp"
 
 #include <QSGGeometry>
 #include <QSGGeometryNode>

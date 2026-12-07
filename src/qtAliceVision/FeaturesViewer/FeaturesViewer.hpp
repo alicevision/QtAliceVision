@@ -1,9 +1,9 @@
 #pragma once
 
-#include <MFeatures.hpp>
-#include <MSfMData.hpp>
-#include <MTracks.hpp>
-#include <Painter.hpp>
+#include "../SfmData/MFeatures.hpp"
+#include "../SfmData/MSfMData.hpp"
+#include "../SfmData/MTracks.hpp"
+#include "Painter.hpp"
 
 #include <QQuickItem>
 #include <QSGGeometry>

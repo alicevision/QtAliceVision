@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../FloatTexture.hpp"
+#include "../Common/FloatTexture.hpp"
 #include "Surface.hpp"
 #include "../AsyncLoader/SequenceCache.hpp"
 #include "../SyncLoader/SingleImageLoader.hpp"

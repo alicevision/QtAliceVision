@@ -1,7 +1,7 @@
 #pragma once
 
-#include "FloatTexture.hpp"
-#include "SyncLoader/SingleImageLoader.hpp"
+#include "../Common/FloatTexture.hpp"
+#include "../SyncLoader/SingleImageLoader.hpp"
 
 #include <QQuickItem>
 #include <QSGGeometryNode>
