@@ -1,5 +1,5 @@
 #include "PanoramaViewer.hpp"
-#include "FloatImageViewer.hpp"
+#include "FloatImageViewer/FloatImageViewer.hpp"
 #include "FloatTexture.hpp"
 
 #include <QSGGeometry>

@@ -7,10 +7,10 @@
  * This plugin only adds the process-wide setup that the module needs on load.
  */
 
-#include "FloatImageViewer.hpp"
+#include "FloatImageViewer/FloatImageViewer.hpp"
 #include "AsyncLoader/ImageServer.hpp"
 #include "MSfMData.hpp"
-#include "Surface.hpp"
+#include "FloatImageViewer/Surface.hpp"
 
 #include <aliceVision/system/Logger.hpp>
 

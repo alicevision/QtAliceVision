@@ -1,7 +1,6 @@
 # Headers installed for the projects that build on top of the plugin
 set(PLUGIN_HEADERS
     FeaturesViewer.hpp
-    FloatImageViewer.hpp
     FloatTexture.hpp
     MFeatures.hpp
     MSfMData.hpp
@@ -11,7 +10,12 @@ set(PLUGIN_HEADERS
     Painter.hpp
     PanoramaViewer.hpp
     PhongImageViewer.hpp
-    Surface.hpp
+)
+
+# Float image viewer: QML item displaying float images on a deformable surface
+set(FLOATIMAGEVIEWER_HEADERS
+    FloatImageViewer/FloatImageViewer.hpp
+    FloatImageViewer/Surface.hpp
 )
 
 # Asynchronous image loading: image server interface, image cache and its background fetcher
@@ -40,13 +44,15 @@ qt_add_qml_module(qtAliceVisionPlugin
         ${PLUGIN_HEADERS}
         ${ASYNCLOADER_HEADERS}
         ${SYNCLOADER_HEADERS}
+        ${FLOATIMAGEVIEWER_HEADERS}
         plugin.cpp
         AsyncLoader/AsyncFetcher.cpp
         AsyncLoader/ImageCache.cpp
         AsyncLoader/SequenceCache.cpp
         SyncLoader/SingleImageLoader.cpp
+        FloatImageViewer/FloatImageViewer.cpp
+        FloatImageViewer/Surface.cpp
         FeaturesViewer.cpp
-        FloatImageViewer.cpp
         FloatTexture.cpp
         MFeatures.cpp
         MSfMData.cpp
@@ -56,7 +62,11 @@ qt_add_qml_module(qtAliceVisionPlugin
         Painter.cpp
         PanoramaViewer.cpp
         PhongImageViewer.cpp
-        Surface.cpp
+)
+
+# The generated type registration file includes the QML type headers by file name only
+set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/qtalicevisionplugin_qmltyperegistrations.cpp
+    PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/FloatImageViewer"
 )
 
 if(MSVC)
@@ -87,13 +97,23 @@ qt_add_shaders(qtAliceVisionPlugin "qtAliceVisionPlugin_shaders"
     OPTIMIZED
     PREFIX "/shaders"
     FILES
-        FloatImageViewer.vert
-        FloatImageViewer.frag
         FeaturesViewer.vert
         FeaturesViewer.frag
         PhongImageViewer.vert
         PhongImageViewer.frag
         AttributeItemDelegate.frag
+)
+
+# BASE keeps the resource paths flat (:/shaders/FloatImageViewer.vert.qsb)
+qt_add_shaders(qtAliceVisionPlugin "qtAliceVisionPlugin_floatImageViewer_shaders"
+    BATCHABLE
+    PRECOMPILE
+    OPTIMIZED
+    PREFIX "/shaders"
+    BASE FloatImageViewer
+    FILES
+        FloatImageViewer/FloatImageViewer.vert
+        FloatImageViewer/FloatImageViewer.frag
 )
 
 # Install the plugin shared library
@@ -119,4 +139,8 @@ install(FILES ${ASYNCLOADER_HEADERS}
 
 install(FILES ${SYNCLOADER_HEADERS}
     DESTINATION include/qtAliceVision/SyncLoader
+)
+
+install(FILES ${FLOATIMAGEVIEWER_HEADERS}
+    DESTINATION include/qtAliceVision/FloatImageViewer
 )

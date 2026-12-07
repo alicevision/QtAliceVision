@@ -1,8 +1,9 @@
 #pragma once
 
-#include "FloatImageViewer.hpp"
+#include "FloatImageViewer/FloatImageViewer.hpp"
 #include "FloatTexture.hpp"
-#include "Surface.hpp"
+#include "FloatImageViewer/Surface.hpp"
+#include "MSfMData.hpp"
 
 #include <QQuickItem>
 #include <QRunnable>
@@ -68,5 +69,3 @@ class PanoramaViewer : public QQuickItem
 };
 
 }  // namespace qtAliceVision
-
-Q_DECLARE_METATYPE(QList<QPoint>)

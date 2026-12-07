@@ -1,5 +1,5 @@
 #include "FloatImageViewer.hpp"
-#include "FloatTexture.hpp"
+#include "../FloatTexture.hpp"
 
 #include <QSGFlatColorMaterial>
 #include <QSGGeometry>

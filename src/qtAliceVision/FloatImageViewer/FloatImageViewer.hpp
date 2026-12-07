@@ -1,9 +1,9 @@
 #pragma once
 
-#include "FloatTexture.hpp"
+#include "../FloatTexture.hpp"
 #include "Surface.hpp"
-#include "AsyncLoader/SequenceCache.hpp"
-#include "SyncLoader/SingleImageLoader.hpp"
+#include "../AsyncLoader/SequenceCache.hpp"
+#include "../SyncLoader/SingleImageLoader.hpp"
 
 #include <aliceVision/image/all.hpp>
 #include <QQuickItem>

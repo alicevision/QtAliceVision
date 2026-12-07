@@ -1,7 +1,8 @@
 #pragma once
 #define _USE_MATH_DEFINES
 
-#include <MSfMData.hpp>
+#include <QList>
+#include <QPoint>
 #include <QQuickItem>
 #include <QSGGeometry>
 #include <QVariant>
@@ -14,6 +15,8 @@
 
 namespace qtAliceVision {
 
+class MSfMData;
+
 /**
  * @brief Discretization of FloatImageViewer surface
  */
@@ -21,6 +24,9 @@ class Surface : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+
+    /** The msfmData property needs the complete MSfMData type in the moc-generated code only. */
+    Q_MOC_INCLUDE("MSfMData.hpp")
 
     // Q_PROPERTIES
 
@@ -224,3 +230,6 @@ class Surface : public QObject
 };
 
 }  // namespace qtAliceVision
+
+/** Declared here, where the type is first used as a property (Surface::vertices). */
+Q_DECLARE_METATYPE(QList<QPoint>)
