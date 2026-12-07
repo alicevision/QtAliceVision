@@ -93,7 +93,6 @@ qt_add_shaders(qtAliceVisionPlugin "qtAliceVisionPlugin_shaders"
         FeaturesViewer.frag
         PhongImageViewer.vert
         PhongImageViewer.frag
-        ImageOverlay.frag
         AttributeItemDelegate.frag
 )
 
