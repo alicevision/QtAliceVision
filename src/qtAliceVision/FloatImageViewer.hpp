@@ -44,6 +44,8 @@ class FloatImageViewer : public QQuickItem
 
     Q_PROPERTY(EChannelMode channelMode MEMBER _channelMode NOTIFY channelModeChanged)
 
+    Q_PROPERTY(bool premultiply MEMBER _premultiply NOTIFY premultiplyChanged)
+
     Q_PROPERTY(QVariantMap metadata READ metadata NOTIFY metadataChanged)
 
     Q_PROPERTY(int downscaleLevel READ getDownscaleLevel WRITE setDownscaleLevel NOTIFY downscaleLevelChanged)
@@ -127,6 +129,7 @@ class FloatImageViewer : public QQuickItem
     Q_SIGNAL void textureSizeChanged();
     Q_SIGNAL void sourceSizeChanged();
     Q_SIGNAL void channelModeChanged();
+    Q_SIGNAL void premultiplyChanged();
     Q_SIGNAL void imageChanged();
     Q_SIGNAL void metadataChanged();
     Q_SIGNAL void downscaleLevelChanged();
@@ -191,6 +194,7 @@ class FloatImageViewer : public QQuickItem
     bool _imageChanged = false;
     EChannelMode _channelMode;
     bool _channelModeChanged = false;
+    bool _premultiply = true;
     std::shared_ptr<FloatImage> _image;
     QRectF _boundingRect;
     QSize _textureSize;

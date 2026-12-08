@@ -309,6 +309,11 @@ FloatImageViewer::FloatImageViewer(QQuickItem* parent)
         update();
     });
 
+    connect(this, &FloatImageViewer::premultiplyChanged, this, [this] {
+        _channelModeChanged = true;
+        update();
+    });
+
     connect(this, &FloatImageViewer::downscaleLevelChanged, this, &FloatImageViewer::reload);
 
     connect(&_surface, &Surface::gridColorChanged, this, &FloatImageViewer::update);
@@ -630,17 +635,19 @@ QSGNode* FloatImageViewer::updatePaintNode(QSGNode* oldNode, [[maybe_unused]] QQ
 
     if (isNewNode || _channelModeChanged)
     {
-        QVector4D channelOrder(0.f, 1.f, 2.f, 3.f);
+        // An alpha index of -1 forces alpha to 1, so the shader does not premultiply the colors
+        const float alpha = (_channelMode == EChannelMode::RGBA || _premultiply) ? 3.f : -1.f;
+        QVector4D channelOrder(0.f, 1.f, 2.f, alpha);
         switch (_channelMode)
         {
             case EChannelMode::R:
-                channelOrder = QVector4D(0.f, 0.f, 0.f, -1.f);
+                channelOrder = QVector4D(0.f, 0.f, 0.f, alpha);
                 break;
             case EChannelMode::G:
-                channelOrder = QVector4D(1.f, 1.f, 1.f, -1.f);
+                channelOrder = QVector4D(1.f, 1.f, 1.f, alpha);
                 break;
             case EChannelMode::B:
-                channelOrder = QVector4D(2.f, 2.f, 2.f, -1.f);
+                channelOrder = QVector4D(2.f, 2.f, 2.f, alpha);
                 break;
             case EChannelMode::A:
                 channelOrder = QVector4D(3.f, 3.f, 3.f, -1.f);
