@@ -89,6 +89,11 @@ set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/qtalicevisionplugin_qmlt
     PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/FloatImageViewer;${CMAKE_CURRENT_SOURCE_DIR}/FeaturesViewer;${CMAKE_CURRENT_SOURCE_DIR}/SfmData;${CMAKE_CURRENT_SOURCE_DIR}/PhongImageViewer;${CMAKE_CURRENT_SOURCE_DIR}/PanoramaViewer"
 )
 
+# Project headers are included as <qtAliceVision/<Dir>/<File>.hpp>, matching the installed layout
+target_include_directories(qtAliceVisionPlugin PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
+)
+
 if(MSVC)
     target_compile_options(qtAliceVisionPlugin PRIVATE /W4)
 else()

@@ -7,10 +7,10 @@
  * This plugin only adds the process-wide setup that the module needs on load.
  */
 
-#include "FloatImageViewer/FloatImageViewer.hpp"
-#include "AsyncLoader/ImageServer.hpp"
-#include "SfmData/MSfMData.hpp"
-#include "FloatImageViewer/Surface.hpp"
+#include <qtAliceVision/FloatImageViewer/FloatImageViewer.hpp>
+#include <qtAliceVision/AsyncLoader/ImageServer.hpp>
+#include <qtAliceVision/SfmData/MSfMData.hpp>
+#include <qtAliceVision/FloatImageViewer/Surface.hpp>
 
 #include <aliceVision/system/Logger.hpp>
 
@@ -72,4 +72,4 @@ class QtAliceVisionPlugin : public QQmlEngineExtensionPlugin
     }
 };
 
-#include "plugin.moc"
+#include <plugin.moc>

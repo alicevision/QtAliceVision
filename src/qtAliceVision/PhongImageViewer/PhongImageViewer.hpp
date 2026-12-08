@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Common/FloatTexture.hpp"
-#include "../SyncLoader/SingleImageLoader.hpp"
+#include <qtAliceVision/Common/FloatTexture.hpp>
+#include <qtAliceVision/SyncLoader/SingleImageLoader.hpp>
 
 #include <QQuickItem>
 #include <QSGGeometryNode>

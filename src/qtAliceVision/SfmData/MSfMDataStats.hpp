@@ -11,8 +11,8 @@
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/track/Track.hpp>
 #include <aliceVision/utils/Histogram.hpp>
-#include "MSfMData.hpp"
-#include "MTracks.hpp"
+#include <qtAliceVision/SfmData/MSfMData.hpp>
+#include <qtAliceVision/SfmData/MTracks.hpp>
 
 namespace qtAliceVision {
 

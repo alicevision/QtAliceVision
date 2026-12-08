@@ -1,4 +1,4 @@
-#include "SingleImageLoader.hpp"
+#include <qtAliceVision/SyncLoader/SingleImageLoader.hpp>
 
 #include <QThreadPool>
 
@@ -119,4 +119,4 @@ void SingleImageLoadingIORunnable::run()
 }  // namespace imgserve
 }  // namespace qtAliceVision
 
-#include "SingleImageLoader.moc"
+#include <SingleImageLoader.moc>

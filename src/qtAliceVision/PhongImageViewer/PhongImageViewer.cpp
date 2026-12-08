@@ -1,4 +1,4 @@
-#include "PhongImageViewer.hpp"
+#include <qtAliceVision/PhongImageViewer/PhongImageViewer.hpp>
 
 #include <QSGGeometry>
 #include <QSGMaterial>

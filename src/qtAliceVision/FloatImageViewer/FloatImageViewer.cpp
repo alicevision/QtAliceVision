@@ -1,5 +1,5 @@
-#include "FloatImageViewer.hpp"
-#include "../Common/FloatTexture.hpp"
+#include <qtAliceVision/FloatImageViewer/FloatImageViewer.hpp>
+#include <qtAliceVision/Common/FloatTexture.hpp>
 
 #include <QSGFlatColorMaterial>
 #include <QSGGeometry>

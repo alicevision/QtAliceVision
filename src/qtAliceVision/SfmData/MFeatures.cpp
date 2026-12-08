@@ -1,4 +1,4 @@
-#include "MFeatures.hpp"
+#include <qtAliceVision/SfmData/MFeatures.hpp>
 
 #include <QDebug>
 #include <QThreadPool>
@@ -220,4 +220,4 @@ int MFeatures::nbFeatures(QString describerType, int viewId) const
 
 }  // namespace qtAliceVision
 
-#include "MFeatures.moc"
+#include <MFeatures.moc>

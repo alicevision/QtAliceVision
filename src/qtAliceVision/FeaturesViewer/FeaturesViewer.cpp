@@ -1,4 +1,4 @@
-#include "FeaturesViewer.hpp"
+#include <qtAliceVision/FeaturesViewer/FeaturesViewer.hpp>
 
 #include <QSGFlatColorMaterial>
 #include <QSGGeometryNode>

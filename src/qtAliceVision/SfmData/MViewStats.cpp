@@ -1,4 +1,4 @@
-#include "MViewStats.hpp"
+#include <qtAliceVision/SfmData/MViewStats.hpp>
 
 #include <QSGGeometryNode>
 

@@ -1,4 +1,4 @@
-#include "Painter.hpp"
+#include <qtAliceVision/FeaturesViewer/Painter.hpp>
 
 #include <QSGFlatColorMaterial>
 #include <QSGGeometry>

@@ -11,7 +11,7 @@
 
 #include <aliceVision/sfm/sfmStatistics.hpp>
 #include <aliceVision/utils/Histogram.hpp>
-#include "MSfMData.hpp"
+#include <qtAliceVision/SfmData/MSfMData.hpp>
 
 namespace qtAliceVision {
 

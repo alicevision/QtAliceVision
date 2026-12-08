@@ -1,9 +1,9 @@
 #pragma once
 
-#include "../SfmData/MFeatures.hpp"
-#include "../SfmData/MSfMData.hpp"
-#include "../SfmData/MTracks.hpp"
-#include "Painter.hpp"
+#include <qtAliceVision/SfmData/MFeatures.hpp>
+#include <qtAliceVision/SfmData/MSfMData.hpp>
+#include <qtAliceVision/SfmData/MTracks.hpp>
+#include <qtAliceVision/FeaturesViewer/Painter.hpp>
 
 #include <QQuickItem>
 #include <QSGGeometry>

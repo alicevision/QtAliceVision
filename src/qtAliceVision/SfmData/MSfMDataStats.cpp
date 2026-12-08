@@ -1,4 +1,4 @@
-#include "MSfMDataStats.hpp"
+#include <qtAliceVision/SfmData/MSfMDataStats.hpp>
 
 #include <QThreadPool>
 

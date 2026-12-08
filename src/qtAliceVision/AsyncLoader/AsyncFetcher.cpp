@@ -1,4 +1,4 @@
-#include "AsyncFetcher.hpp"
+#include <qtAliceVision/AsyncLoader/AsyncFetcher.hpp>
 
 #include <QPoint>
 
@@ -274,4 +274,4 @@ bool AsyncFetcher::getFrame(const std::string& path,
 }  // namespace imgserve
 }  // namespace qtAliceVision
 
-#include "AsyncFetcher.moc"
+#include <AsyncFetcher.moc>

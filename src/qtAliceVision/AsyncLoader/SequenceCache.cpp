@@ -1,4 +1,4 @@
-#include "SequenceCache.hpp"
+#include <qtAliceVision/AsyncLoader/SequenceCache.hpp>
 
 #include <aliceVision/system/MemoryInfo.hpp>
 
@@ -167,4 +167,4 @@ void SequenceCache::onAsyncFetchProgressed()
 }  // namespace imgserve
 }  // namespace qtAliceVision
 
-#include "SequenceCache.moc"
+#include <SequenceCache.moc>

@@ -1,4 +1,4 @@
-#include "ImageCache.hpp"
+#include <qtAliceVision/AsyncLoader/ImageCache.hpp>
 
 namespace qtAliceVision {
 

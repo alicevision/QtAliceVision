@@ -1,4 +1,4 @@
-#include "MSfMData.hpp"
+#include <qtAliceVision/SfmData/MSfMData.hpp>
 
 #include <QDebug>
 #include <QFileInfo>
@@ -159,4 +159,4 @@ int MSfMData::nbLandmarks(QString describerType, int viewId) const
 
 }  // namespace qtAliceVision
 
-#include "MSfMData.moc"
+#include <MSfMData.moc>

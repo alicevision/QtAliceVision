@@ -1,4 +1,4 @@
-#include "MTracks.hpp"
+#include <qtAliceVision/SfmData/MTracks.hpp>
 
 #include <aliceVision/matching/io.hpp>
 #include <aliceVision/track/TracksBuilder.hpp>
@@ -225,4 +225,4 @@ int MTracks::nbMatches(QString describerType, int viewId) const
 
 }  // namespace qtAliceVision
 
-#include "MTracks.moc"
+#include <MTracks.moc>

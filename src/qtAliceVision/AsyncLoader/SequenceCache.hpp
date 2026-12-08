@@ -1,8 +1,8 @@
 #pragma once
 
-#include "ImageServer.hpp"
-#include "ImageCache.hpp"
-#include "AsyncFetcher.hpp"
+#include <qtAliceVision/AsyncLoader/ImageServer.hpp>
+#include <qtAliceVision/AsyncLoader/ImageCache.hpp>
+#include <qtAliceVision/AsyncLoader/AsyncFetcher.hpp>
 
 #include <QObject>
 #include <QPoint>

@@ -1,6 +1,6 @@
-#include "PanoramaViewer.hpp"
-#include "../FloatImageViewer/FloatImageViewer.hpp"
-#include "../Common/FloatTexture.hpp"
+#include <qtAliceVision/PanoramaViewer/PanoramaViewer.hpp>
+#include <qtAliceVision/FloatImageViewer/FloatImageViewer.hpp>
+#include <qtAliceVision/Common/FloatTexture.hpp>
 
 #include <QSGGeometry>
 #include <QSGGeometryNode>

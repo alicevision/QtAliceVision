@@ -7,7 +7,7 @@
 #include <atomic>
 #include <QVariantList>
 
-#include "ImageCache.hpp"
+#include <qtAliceVision/AsyncLoader/ImageCache.hpp>
 
 namespace qtAliceVision {
 namespace imgserve {

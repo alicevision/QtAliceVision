@@ -1,4 +1,4 @@
-#include "FloatTexture.hpp"
+#include <qtAliceVision/Common/FloatTexture.hpp>
 #include <aliceVision/image/resampling.hpp>
 
 #include <QOpenGLContext>
