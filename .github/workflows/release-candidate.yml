@@ -1,0 +1,80 @@
+name: Release Candidate
+
+# Every update of a release branch builds the packages and publishes them in the
+# "v<QTALICEVISION_VERSION>" pre-release, built against the AliceVision release ALICEVISION_RELEASE
+# (not the AliceVision nightly). Set both below on each release branch.
+# Once the qtAliceVision release is published as final (pre-release unticked), it is never updated again.
+
+on:
+  push:
+    branches:
+      - 'rc*'
+      - 'release/**'
+    # Skip jobs when only documentation files are changed
+    paths-ignore:
+      - '**.md'
+      - '**.rst'
+      - '**.db'
+      - 'docs/**'
+  workflow_dispatch:
+
+env:
+  # Version of qtAliceVision released by this branch: the release is tagged "v<version>".
+  QTALICEVISION_VERSION: 2026.1.0
+  # Tag of the AliceVision release (or pre-release) the plugins are built against.
+  ALICEVISION_RELEASE: v3.4.0
+
+# Queue (do not cancel) a run triggered while another one is running on the same branch:
+# cancelling it could leave the release half published.
+concurrency:
+  group: release-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+
+  # 0. Expose the versions to the jobs below (the env context is not available in their "with")
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ env.QTALICEVISION_VERSION }}
+      alicevision_release: ${{ env.ALICEVISION_RELEASE }}
+      build_label: ${{ steps.label.outputs.build_label }}
+    steps:
+      - name: Build label
+        id: label
+        run: |
+          echo "qtAliceVision ${QTALICEVISION_VERSION}, built against AliceVision ${ALICEVISION_RELEASE}"
+          echo "build_label=$(date -u +%Y%m%d)-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
+  # 1. Build & archive (archives created inside each build workflow)
+  build-linux:
+    needs: version
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      alicevision-release: ${{ needs.version.outputs.alicevision_release }}
+      archive-name: qtAliceVision-${{ needs.version.outputs.version }}-${{ needs.version.outputs.build_label }}
+
+  build-windows:
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      alicevision-release: ${{ needs.version.outputs.alicevision_release }}
+      archive-name: qtAliceVision-${{ needs.version.outputs.version }}-${{ needs.version.outputs.build_label }}
+
+  # 2. Publish to the "v<version>" GitHub pre-release
+  publish:
+    needs: [version, build-linux, build-windows]
+    # Manual runs on other branches only build: never publish them as a release candidate.
+    if: startsWith(github.ref, 'refs/heads/rc') || startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: write   # required to create/edit releases and push tags
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      tag: v${{ needs.version.outputs.version }}
+      title: qtAliceVision ${{ needs.version.outputs.version }} (pre-release ${{ needs.version.outputs.build_label }})
+      branch: ${{ github.ref_name }}
+      warning: "**Automated pre-release build** from the `${{ github.ref_name }}` release branch. Not the final release."
+      qt-version-linux: ${{ needs.build-linux.outputs.qt_version }}
+      qt-version-windows: ${{ needs.build-windows.outputs.qt_version }}
+      av-url-linux: ${{ needs.build-linux.outputs.av_url }}
+      av-url-windows: ${{ needs.build-windows.outputs.av_url }}

@@ -2,13 +2,23 @@ name: Build Windows
 
 on:
   workflow_call:
-    # Published in the nightly release notes, for the applications bundling the plugins
+    inputs:
+      # AliceVision release (tag) whose packages the plugins are built against.
+      alicevision-release:
+        type: string
+        default: nightly
+      # Base name of the release archive (without platform and extension).
+      # Empty (as in regular CI): no archive is created.
+      archive-name:
+        type: string
+        default: ''
+    # Published in the release notes, for the applications bundling the plugins
     outputs:
       qt_version:
         description: Qt version the plugins are built with
         value: ${{ jobs.prepare.outputs.qt_version }}
       av_url:
-        description: AliceVision nightly archive the plugins are built against
+        description: AliceVision archive the plugins are built against
         value: ${{ jobs.prepare.outputs.av_url }}
 
 env:
@@ -17,36 +27,37 @@ env:
   QT_MODULES: qtcharts qt3d qtshadertools qttasktree
 
 jobs:
-  # Resolve the AliceVision nightly binaries to build against and the build
+  # Resolve the AliceVision binaries to build against (release given by the caller) and the build
   # environment used to build them (runner, vcpkg dependencies, CUDA version),
   # as we need the exact same deps to link against.
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      av_url: ${{ steps.nightly.outputs.av_url }}
+      av_url: ${{ steps.av.outputs.av_url }}
       qt_version: ${{ env.QT_VERSION }}
-      runner: ${{ steps.nightly.outputs.runner }}
-      vcpkg_version: ${{ steps.nightly.outputs.vcpkg_version }}
-      cuda_version: ${{ steps.nightly.outputs.cuda_version }}
-      cuda_major_minor: ${{ steps.nightly.outputs.cuda_major_minor }}
+      runner: ${{ steps.av.outputs.runner }}
+      vcpkg_version: ${{ steps.av.outputs.vcpkg_version }}
+      cuda_version: ${{ steps.av.outputs.cuda_version }}
+      cuda_major_minor: ${{ steps.av.outputs.cuda_major_minor }}
     steps:
-      - name: Resolve AliceVision nightly
-        id: nightly
+      - name: Resolve AliceVision release
+        id: av
         env:
           GH_TOKEN: ${{ github.token }}
+          AV_RELEASE: ${{ inputs.alicevision-release }}
         run: |
           set -euo pipefail
-          AV_URL=$(gh release view nightly --repo alicevision/AliceVision --json assets \
+          AV_URL=$(gh release view "${AV_RELEASE}" --repo alicevision/AliceVision --json assets \
                    --jq '.assets[] | select(.name | endswith("windows.zip")) | .url')
-          # Asset name: AliceVision-nightly-<date>-<short sha>-windows.zip
-          AV_SHORT_SHA=$(basename "${AV_URL}" | sed -E 's/^AliceVision-nightly-[0-9]+-([0-9a-f]+)-windows\.zip$/\1/')
+          # Asset name: AliceVision-<nightly|version>-<date>-<short sha>-windows.zip
+          AV_SHORT_SHA=$(basename "${AV_URL}" | sed -E 's/^AliceVision-.+-[0-9]{8}-([0-9a-f]+)-windows\.zip$/\1/')
           AV_SHA=$(gh api "repos/alicevision/AliceVision/commits/${AV_SHORT_SHA}" --jq '.sha')
           gh api "repos/alicevision/AliceVision/contents/.github/workflows/build-windows.yml?ref=${AV_SHA}" \
             -H "Accept: application/vnd.github.raw" > av-build-windows.yml
           RUNNER=$(sed -nE 's/^\s*runs-on:\s*(\S+)\s*$/\1/p' av-build-windows.yml | head -n1)
           VCPKG_VERSION=$(sed -nE "s/^\s*VCPKG_VERSION:\s*'?([^' ]+)'?\s*$/\1/p" av-build-windows.yml | head -n1)
           CUDA_VERSION=$(sed -nE "s/^\s*CUDA_VERSION:\s*'?([^' ]+)'?\s*$/\1/p" av-build-windows.yml | head -n1)
-          echo "AliceVision nightly: ${AV_URL}"
+          echo "AliceVision ${AV_RELEASE}: ${AV_URL}"
           echo "AliceVision commit:  ${AV_SHA}"
           echo "Runner:              ${RUNNER}"
           echo "vcpkg version:       ${VCPKG_VERSION}"
@@ -87,7 +98,7 @@ jobs:
 
       # AliceVision
 
-      - name: Fetch AliceVision nightly binaries
+      - name: Fetch AliceVision binaries
         run: |
           mkdir -p "${LOG_DIR}" "${ALICEVISION_BUNDLE}"
           {
@@ -95,15 +106,15 @@ jobs:
             curl -fsSL -o av.zip "${{ needs.prepare.outputs.av_url }}"
             7z x -bd -y av.zip -o"${ALICEVISION_BUNDLE}" > /dev/null
             rm av.zip
-            test -f "${ALICEVISION_BUNDLE}/include/aliceVision/config.hpp" || { echo "AliceVision headers missing from the nightly bundle"; exit 1; }
+            test -f "${ALICEVISION_BUNDLE}/include/aliceVision/config.hpp" || { echo "AliceVision headers missing from the AliceVision bundle"; exit 1; }
           } 2>&1 | tee "${LOG_DIR}/fetch-alicevision.log"
 
-      # Venv on top of the python interpreter shipped in the AliceVision nightly
+      # Venv on top of the python interpreter shipped in the AliceVision
       # bundle, as in the AliceVision CI: packages go to the venv only.
       - name: Setup Python
         run: |
           export PYTHON_ROOT=$(cygpath -w "${ALICEVISION_BUNDLE}/python")
-          test -f "${ALICEVISION_BUNDLE}/python/python.exe" || { echo "Python missing from the nightly bundle"; ls "${ALICEVISION_BUNDLE}"; exit 1; }
+          test -f "${ALICEVISION_BUNDLE}/python/python.exe" || { echo "Python missing from the AliceVision bundle"; ls "${ALICEVISION_BUNDLE}"; exit 1; }
           "${ALICEVISION_BUNDLE}/python/python.exe" -I -m venv "$(cygpath -w "${PYTHON_VENV}")"
           "${PYTHON_VENV}/Scripts/python.exe" -c "import os, sys; assert os.path.samefile(sys.base_prefix, os.environ['PYTHON_ROOT']), sys.base_prefix; print(sys.version, sys.base_prefix)"
           echo "$(cygpath -w "${PYTHON_VENV}/Scripts")" >> $GITHUB_PATH
@@ -268,21 +279,19 @@ jobs:
           echo "::error title=$(basename ${LOG}) errors::$(echo "${ERRS}" | esc)"
           echo "::error title=$(basename ${LOG}) tail::$(echo "${TAIL}" | esc)"
 
-      # Archive & Upload for nightly release
+      # Archive & Upload for release packages
 
-      # Only runs when called from nightly.yml; skipped on regular CI.
+      # Only runs when the caller asks for an archive (nightly, release candidate); skipped on regular CI.
       - name: Create archive
-        if: github.workflow == 'Nightly'
+        if: inputs.archive-name != ''
         id: archive
         run: |
-          COMMIT_SHORT=$(git rev-parse --short=8 HEAD)
-          DATE=$(date -u +%Y%m%d)
-          ARCHIVE="qtAliceVision-nightly-${DATE}-${COMMIT_SHORT}-windows.zip"
+          ARCHIVE="${{ inputs.archive-name }}-windows.zip"
           7z a -tzip "${ARCHIVE}" "$(cygpath -w "${QTALICEVISION_ROOT}")"
           echo "filename=${ARCHIVE}" >> $GITHUB_OUTPUT
 
       - name: Upload archive artifact
-        if: github.workflow == 'Nightly'
+        if: inputs.archive-name != ''
         uses: actions/upload-artifact@v7
         with:
           name: windows-package

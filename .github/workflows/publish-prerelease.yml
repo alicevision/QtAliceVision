@@ -1,0 +1,185 @@
+name: Publish Pre-release
+
+# Creates or updates a GitHub pre-release from the "linux-package" and "windows-package"
+# artifacts of the calling run, then moves its tag to the built commit.
+# Used by nightly.yml (tag "nightly") and release-candidate.yml (tag "v<version>").
+# The notes list the commit (/commit/<sha>) and the AliceVision archives the plugins are built
+# against (`<archive>`): .github/scripts/nightly-check.sh reads both from the nightly notes.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag of the release, moved to the built commit.
+        type: string
+        required: true
+      title:
+        description: Title of the release.
+        type: string
+        required: true
+      branch:
+        description: Branch the packages were built from (shown in the release notes).
+        type: string
+        required: true
+      warning:
+        description: Warning shown at the top of the release notes (markdown).
+        type: string
+        required: true
+      qt-version-linux:
+        description: Qt version the Linux plugins are built with.
+        type: string
+        required: true
+      qt-version-windows:
+        description: Qt version the Windows plugins are built with.
+        type: string
+        required: true
+      av-url-linux:
+        description: AliceVision archive the Linux plugins are built against.
+        type: string
+        required: true
+      av-url-windows:
+        description: AliceVision archive the Windows plugins are built against.
+        type: string
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # required to create/edit releases and push tags
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # full history for changelog
+
+      - name: Download Linux package
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-package
+          path: dist
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+          path: dist
+
+      # Metadata
+      - name: Compute release metadata
+        id: meta
+        run: |
+          SHORT_SHA=$(git rev-parse --short=8 HEAD)
+          NOW=$(date -u +'%Y-%m-%d %H:%M UTC')
+          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "now=${NOW}" >> $GITHUB_OUTPUT
+
+      # Ensure the pre-release exists.
+      # Never touch a published (non pre-release) release: its assets and tag are final.
+      - name: Ensure pre-release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if IS_PRERELEASE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease' 2>/dev/null); then
+            if [ "$IS_PRERELEASE" != "true" ]; then
+              echo "::error::Release '$TAG' is already published as a final release: it is not updated."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes "Pre-release build - will be updated by CI." \
+              --prerelease
+          fi
+
+      # Delete stale assets
+      - name: Delete existing release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json assets \
+            --jq '.assets[].name' \
+          | while read -r ASSET; do
+              echo "  -> Deleting asset: $ASSET"
+              gh release delete-asset "$TAG" "$ASSET" \
+                --repo "$GITHUB_REPOSITORY" --yes
+            done
+
+      # Upload fresh assets
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+      # Write release notes to file
+      - name: Write release notes
+        env:
+          WARNING: ${{ inputs.warning }}
+          BRANCH: ${{ inputs.branch }}
+          QT_LINUX: ${{ inputs.qt-version-linux }}
+          QT_WINDOWS: ${{ inputs.qt-version-windows }}
+          AV_URL_LINUX: ${{ inputs.av-url-linux }}
+          AV_URL_WINDOWS: ${{ inputs.av-url-windows }}
+        run: |
+          NOW="${{ steps.meta.outputs.now }}"
+          SHORT_SHA="${{ steps.meta.outputs.short_sha }}"
+          AV_LINUX="$(basename "${AV_URL_LINUX}")"
+          AV_WINDOWS="$(basename "${AV_URL_WINDOWS}")"
+          # List the files actually downloaded, not names rebuilt from today's date.
+          ASSET_ROWS=$(for FILE in dist/*; do
+            NAME=$(basename "$FILE")
+            case "$NAME" in
+              *-linux.*)   echo "| \`${NAME}\` | Linux (Rocky 9) | ${QT_LINUX} | \`${AV_LINUX}\` |" ;;
+              *-windows.*) echo "| \`${NAME}\` | Windows | ${QT_WINDOWS} | \`${AV_WINDOWS}\` |" ;;
+              *)           echo "| \`${NAME}\` | | | |" ;;
+            esac
+          done)
+          cat > release_notes.md << EOF
+          > [!WARNING]
+          > ${WARNING}
+
+          | | |
+          |---|---|
+          | Date   | ${NOW} |
+          | Commit | [${SHORT_SHA}](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
+          | Branch | \`${BRANCH}\` |
+
+          ### Assets
+
+          The plugins only load in the Qt version they are built with, and need the AliceVision libraries they are built against.
+
+          | File | Platform | Qt | AliceVision |
+          |------|----------|----|-------------|
+          ${ASSET_ROWS}
+          EOF
+
+      # Update release from file
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          gh release edit "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TITLE" \
+            --notes-file release_notes.md \
+            --prerelease
+
+      # Move the tag to the built commit: the release's "Source code" archives come from this tag.
+      - name: Move tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          git tag -f "$TAG" "${GITHUB_SHA}"
+          git push -f origin "refs/tags/$TAG"
