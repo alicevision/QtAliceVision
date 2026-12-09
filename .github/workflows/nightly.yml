@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
+      build_label: ${{ steps.label.outputs.build_label }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,128 +34,37 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: bash .github/scripts/nightly-check.sh
 
+      - name: Build label
+        id: label
+        run: echo "build_label=$(date -u +%Y%m%d)-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
   # 1. Build & archive (archives created inside each build workflow)
   build-linux:
     needs: check
     if: needs.check.outputs.should_build == 'true'
     uses: ./.github/workflows/build-linux.yml
+    with:
+      archive-name: qtAliceVision-nightly-${{ needs.check.outputs.build_label }}
 
   build-windows:
     needs: check
     if: needs.check.outputs.should_build == 'true'
     uses: ./.github/workflows/build-windows.yml
+    with:
+      archive-name: qtAliceVision-nightly-${{ needs.check.outputs.build_label }}
 
   # 2. Publish to the "nightly" GitHub Release
   publish-nightly:
-    needs: [build-linux, build-windows]
-    runs-on: ubuntu-latest
+    needs: [check, build-linux, build-windows]
     permissions:
       contents: write   # required to create/edit releases and push tags
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0   # full history for changelog
-
-      - name: Download Linux package
-        uses: actions/download-artifact@v8
-        with:
-          name: linux-package
-          path: dist
-
-      - name: Download Windows package
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-package
-          path: dist
-
-      # Metadata
-      - name: Compute release metadata
-        id: meta
-        run: |
-          SHORT_SHA=$(git rev-parse --short=8 HEAD)
-          FULL_SHA=$(git rev-parse HEAD)
-          NOW=$(date -u +'%Y-%m-%d %H:%M UTC')
-          BUILD_LABEL=$(date -u +%Y%m%d)-${SHORT_SHA}
-          echo "date=$(date -u +%Y-%m-%d)" >> $GITHUB_OUTPUT
-          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "full_sha=${FULL_SHA}" >> $GITHUB_OUTPUT
-          echo "now=${NOW}" >> $GITHUB_OUTPUT
-          echo "build_label=${BUILD_LABEL}" >> $GITHUB_OUTPUT
-
-      # Ensure release exists
-      - name: Ensure nightly release exists
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if ! gh release view nightly --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            gh release create nightly \
-              --repo "${{ github.repository }}" \
-              --title "Nightly Build" \
-              --notes "Nightly build - will be updated by CI." \
-              --prerelease
-          fi
-
-      # Delete stale assets
-      - name: Delete existing release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view nightly \
-            --repo "$GITHUB_REPOSITORY" \
-            --json assets \
-            --jq '.assets[].name' \
-          | while read -r ASSET; do
-              echo "  -> Deleting asset: $ASSET"
-              gh release delete-asset nightly "$ASSET" \
-                --repo "$GITHUB_REPOSITORY" --yes
-            done
-
-      # Upload fresh assets
-      - name: Upload release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload nightly dist/* \
-            --repo "${{ github.repository }}" \
-            --clobber
-
-      # Write release notes to file
-      - name: Write release notes
-        run: |
-          NOW="${{ steps.meta.outputs.now }}"
-          SHORT_SHA="${{ steps.meta.outputs.short_sha }}"
-          BUILD_LABEL="${{ steps.meta.outputs.build_label }}"
-          FULL_SHA="${{ steps.meta.outputs.full_sha }}"
-          AV_LINUX="$(basename "${{ needs.build-linux.outputs.av_url }}")"
-          AV_WINDOWS="$(basename "${{ needs.build-windows.outputs.av_url }}")"
-          cat > nightly_release_notes.md << EOF
-          > [!WARNING]
-          > **Automated nightly build** from the \`develop\` branch. May be unstable.
-
-          | | |
-          |---|---|
-          | Date   | ${NOW} |
-          | Commit | [${SHORT_SHA}](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
-          | Branch | \`develop\` |
-
-          ### Assets
-
-          The plugins only load in the Qt version they are built with, and need the AliceVision libraries they are built against.
-
-          | File | Platform | Qt | AliceVision |
-          |------|----------|----|-------------|
-          | \`qtAliceVision-nightly-${BUILD_LABEL}-linux.tar.gz\` | Linux (Rocky 9) | ${{ needs.build-linux.outputs.qt_version }} | \`${AV_LINUX}\` |
-          | \`qtAliceVision-nightly-${BUILD_LABEL}-windows.zip\` | Windows | ${{ needs.build-windows.outputs.qt_version }} | \`${AV_WINDOWS}\` |
-          EOF
-
-      # Update release from file
-      - name: Update release notes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release edit nightly \
-            --repo "${{ github.repository }}" \
-            --title "Nightly Build (${{ steps.meta.outputs.build_label }})" \
-            --notes-file nightly_release_notes.md \
-            --prerelease
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      tag: nightly
+      title: Nightly Build (${{ needs.check.outputs.build_label }})
+      branch: develop
+      warning: "**Automated nightly build** from the `develop` branch. May be unstable."
+      qt-version-linux: ${{ needs.build-linux.outputs.qt_version }}
+      qt-version-windows: ${{ needs.build-windows.outputs.qt_version }}
+      av-url-linux: ${{ needs.build-linux.outputs.av_url }}
+      av-url-windows: ${{ needs.build-windows.outputs.av_url }}
