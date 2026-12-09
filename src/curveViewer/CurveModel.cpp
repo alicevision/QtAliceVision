@@ -3,7 +3,11 @@
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/sfmDataIO/sfmDataIO.hpp>
 
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +16,26 @@
 #include <numbers>
 
 namespace curveViewer {
+
+namespace {
+
+/// Numbers of a json array, NaN for the values that are not numbers (null stands for a missing value).
+QList<double> toDoubles(const QJsonValue& value)
+{
+    const QJsonArray array = value.toArray();
+    QList<double> result;
+    result.reserve(array.size());
+    for (const QJsonValue& v : array)
+    {
+        result.push_back(v.isDouble() ? v.toDouble() : std::numeric_limits<double>::quiet_NaN());
+    }
+    return result;
+}
+
+/// Number of a json value, NaN if it is not a number.
+double toDouble(const QJsonValue& value) { return value.isDouble() ? value.toDouble() : std::numeric_limits<double>::quiet_NaN(); }
+
+}  // namespace
 
 void Bounds::extend(double x, double y)
 {
@@ -315,6 +339,18 @@ void CurveModel::removeCurve(int row)
     Q_EMIT countChanged();
 }
 
+void CurveModel::removeGroup(const QString& group)
+{
+    // Back to front: the rows before the removed one keep their index
+    for (int row = rowCount() - 1; row >= 0; --row)
+    {
+        if (_curves[static_cast<std::size_t>(row)].group == group)
+        {
+            removeCurve(row);
+        }
+    }
+}
+
 void CurveModel::clear()
 {
     if (_curves.empty())
@@ -437,6 +473,84 @@ int CurveModel::loadFromSfmData(const QUrl& url)
             }
         }
     }
+    return added;
+}
+
+int CurveModel::loadFromCurvesFile(const QUrl& url, CurveBandModel* bands)
+{
+    const QString path = QFileInfo(url.toLocalFile()).absoluteFilePath();
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        qWarning() << "[CurveModel] Failed to open curves file:" << path;
+        return -1;
+    }
+    QJsonParseError error;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
+    if (!document.isObject())
+    {
+        qWarning() << "[CurveModel] Failed to parse curves file:" << path << error.errorString();
+        return -1;
+    }
+    const QJsonObject root = document.object();
+
+    // Replace a previous load of the same file, e.g. after it was computed again
+    removeGroup(path);
+    if (bands)
+    {
+        bands->removeGroup(path);
+    }
+
+    int added = 0;
+    for (const QJsonValue& value : root.value(QStringLiteral("curves")).toArray())
+    {
+        const QJsonObject curve = value.toObject();
+        QVariantList envelopes;
+        for (const QJsonValue& envelope : curve.value(QStringLiteral("envelopes")).toArray())
+        {
+            const QJsonObject e = envelope.toObject();
+            envelopes.append(QVariantMap{{QStringLiteral("lower"), QVariant::fromValue(toDoubles(e.value(QStringLiteral("lower"))))},
+                                         {QStringLiteral("upper"), QVariant::fromValue(toDoubles(e.value(QStringLiteral("upper"))))},
+                                         {QStringLiteral("opacity"), e.value(QStringLiteral("opacity")).toDouble(0.2)}});
+        }
+        const QColor color = QColor::fromString(curve.value(QStringLiteral("color")).toString());
+        if (addCurveWithEnvelopes(curve.value(QStringLiteral("name")).toString(),
+                                  toDoubles(curve.value(QStringLiteral("x"))),
+                                  toDoubles(curve.value(QStringLiteral("y"))),
+                                  envelopes,
+                                  color,
+                                  path) >= 0)
+        {
+            ++added;
+        }
+    }
+
+    if (bands)
+    {
+        for (const QJsonValue& value : root.value(QStringLiteral("bands")).toArray())
+        {
+            const QJsonObject band = value.toObject();
+            const QString name = band.value(QStringLiteral("name")).toString();
+            const QList<double> xs = toDoubles(band.value(QStringLiteral("x")));
+            if (band.contains(QStringLiteral("colors")))
+            {
+                // A null color gives an invalid QColor: a gap
+                bands->addBand(name, xs, band.value(QStringLiteral("colors")).toArray().toVariantList(), path);
+            }
+            else
+            {
+                bands->addBandFromValues(name,
+                                         xs,
+                                         toDoubles(band.value(QStringLiteral("values"))),
+                                         band.value(QStringLiteral("gradient")).toArray().toVariantList(),
+                                         toDouble(band.value(QStringLiteral("min"))),
+                                         toDouble(band.value(QStringLiteral("max"))),
+                                         path);
+            }
+        }
+    }
+
     return added;
 }
 

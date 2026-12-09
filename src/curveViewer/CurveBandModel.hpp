@@ -21,6 +21,8 @@ struct Band
 {
     quint64 id = 0;
     QString name;
+    /// Group of the band, e.g. its source file, empty if none
+    QString group;
     bool visible = true;
     /// Cell centers, sorted by increasing X
     std::vector<double> x;
@@ -64,9 +66,10 @@ class CurveBandModel : public QAbstractListModel
      * @param name Band display name.
      * @param xs Sample abscissas (sorted internally if needed).
      * @param colors Cell colors (QML colors or color strings), same size as xs. An invalid color is a gap.
+     * @param group Group of the band, e.g. its source file, to remove the bands of a group at once.
      * @return The row of the new band, -1 if the input is invalid.
      */
-    Q_INVOKABLE int addBand(const QString& name, const QList<double>& xs, const QVariantList& colors);
+    Q_INVOKABLE int addBand(const QString& name, const QList<double>& xs, const QVariantList& colors, const QString& group = QString());
 
     /**
      * @brief Add a band whose colors map a series of values onto a gradient.
@@ -75,6 +78,7 @@ class CurveBandModel : public QAbstractListModel
      * @param values Sample values, same size as xs. A non finite value is a gap.
      * @param gradient Colors evenly spread from min to max, a viridis gradient if empty.
      * @param min, max Values mapped to the gradient ends, the extent of the finite values if NaN.
+     * @param group Group of the band, e.g. its source file, to remove the bands of a group at once.
      * @return The row of the new band, -1 if the input is invalid.
      */
     Q_INVOKABLE int addBandFromValues(const QString& name,
@@ -82,9 +86,12 @@ class CurveBandModel : public QAbstractListModel
                                       const QList<double>& values,
                                       const QVariantList& gradient = QVariantList(),
                                       double min = std::numeric_limits<double>::quiet_NaN(),
-                                      double max = std::numeric_limits<double>::quiet_NaN());
+                                      double max = std::numeric_limits<double>::quiet_NaN(),
+                                      const QString& group = QString());
 
     Q_INVOKABLE void removeBand(int row);
+    /// Remove all the bands of a group.
+    Q_INVOKABLE void removeGroup(const QString& group);
     Q_INVOKABLE void clear();
 
     Q_INVOKABLE void setVisible(int row, bool visible);
@@ -99,7 +106,7 @@ class CurveBandModel : public QAbstractListModel
     void countChanged();
 
   private:
-    int insertBand(const QString& name, const QList<double>& xs, const std::vector<QRgb>& colors);
+    int insertBand(const QString& name, const QList<double>& xs, const std::vector<QRgb>& colors, const QString& group);
 
     std::vector<Band> _bands;
     quint64 _nextId = 1;

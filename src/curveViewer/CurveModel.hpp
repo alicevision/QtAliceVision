@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CurveBandModel.hpp"
+
 #include <QAbstractListModel>
 #include <QColor>
 #include <QList>
@@ -143,6 +145,8 @@ class CurveModel : public QAbstractListModel
     Q_INVOKABLE QVariantList envelopesAt(int row, double x) const;
 
     Q_INVOKABLE void removeCurve(int row);
+    /// Remove all the curves of a group.
+    Q_INVOKABLE void removeGroup(const QString& group);
     Q_INVOKABLE void clear();
 
     Q_INVOKABLE void setVisible(int row, bool visible);
@@ -167,6 +171,28 @@ class CurveModel : public QAbstractListModel
      * @return The number of curves added (0 if the file is already loaded), -1 if the file could not be loaded.
      */
     Q_INVOKABLE int loadFromSfmData(const QUrl& url);
+
+    /**
+     * @brief Add the curves and bands described by a json file.
+     *
+     * Format (unknown keys are ignored, null stands for a missing value):
+     * @code
+     * {
+     *   "curves": [{"name": "...", "x": [...], "y": [...], "color": "#rrggbb",
+     *               "envelopes": [{"lower": [...], "upper": [...], "opacity": 0.2}]}],
+     *   "bands": [{"name": "...", "x": [...], "colors": ["#rrggbb", null]},
+     *             {"name": "...", "x": [...], "values": [...], "gradient": ["#rrggbb"], "min": 0, "max": 1}]
+     * }
+     * @endcode
+     * "color", "envelopes" (outermost first), "gradient", "min" and "max" are optional.
+     * A missing y value drops the sample, a missing envelope bound collapses the envelope onto the curve,
+     * a missing band color or value is a gap.
+     * @param url Local json file url.
+     * @param bands Model receiving the bands, the bands are skipped if null.
+     * The curves and bands are grouped by the absolute file path, and replace those of a previous load of the same file.
+     * @return The number of curves added, -1 if the file could not be read.
+     */
+    Q_INVOKABLE int loadFromCurvesFile(const QUrl& url, curveViewer::CurveBandModel* bands = nullptr);
 
     const Curve& curve(int row) const { return _curves[static_cast<std::size_t>(row)]; }
     bool isValidRow(int row) const { return row >= 0 && row < static_cast<int>(_curves.size()); }
