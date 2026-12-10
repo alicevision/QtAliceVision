@@ -58,7 +58,7 @@ class AsyncFetcher : public QObject, public QRunnable
 
     /**
      * @brief retrieve a frame from the cache in both sync and async mode
-     * @param path the image path which should be contained in _sequence.
+     * @param path the image path, usually contained in _sequence.
      * @param image the result image pointer
      * @param metadatas the image metadatas found in the file
      * @param originalWidth the image width before the resize
@@ -66,6 +66,8 @@ class AsyncFetcher : public QObject, public QRunnable
      * @param missingFile the image cache entry indicates a missing file
      * @param loadingError the image cache entry indicates a file loading error
      * @return true if the image was succesfully found in the cache
+     * @note In async mode, a path outside _sequence is loaded synchronously on the calling thread:
+     *       the worker only fetches sequence frames and would never load it.
      */
     bool getFrame(const std::string& path,
                   std::shared_ptr<aliceVision::image::Image<aliceVision::image::RGBAfColor>>& image,

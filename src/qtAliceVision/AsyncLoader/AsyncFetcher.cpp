@@ -256,15 +256,18 @@ bool AsyncFetcher::getFrame(const std::string& path,
         return false;
     }
 
-    // Do we only lookup in the cache or do we allow to load on disk immediately
-    bool onlyCache = _isAsynchronous;
-
     // Upgrade the thread with the current Index
     auto it = _pathToSeqId.find(path);
-    if (it != _pathToSeqId.end())
+    const bool inSequence = (it != _pathToSeqId.end());
+    if (inSequence)
     {
         _currentIndex = static_cast<int>(it->second);
     }
+
+    // Do we only lookup in the cache or do we allow to load on disk immediately.
+    // The worker only walks the sequence: a path outside of it would never be fetched,
+    // so it is loaded synchronously, even in asynchronous mode.
+    const bool onlyCache = _isAsynchronous && inSequence;
 
     // Try to find in the cache
     std::optional<CacheValue> ovalue = _cache->get<aliceVision::image::RGBAfColor>(path, _currentIndex, _resizeRatio, onlyCache);
