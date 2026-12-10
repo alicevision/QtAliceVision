@@ -31,6 +31,10 @@ void AsyncFetcher::setSequence(const std::vector<std::string>& paths)
     _sequence = paths;
     _currentIndex = 0;
 
+    // Forget the previous sequence: a stale path would map to an index
+    // that may be out of the bounds of the new sequence.
+    _pathToSeqId.clear();
+
     for (unsigned idx = 0; idx < _sequence.size(); idx++)
     {
         _pathToSeqId[_sequence[idx]] = idx;
@@ -97,28 +101,29 @@ void AsyncFetcher::run()
             break;
         }
 
-        if (_sequence.size() == 0)
+        const int size = static_cast<int>(_sequence.size());
+        if (size == 0)
         {
             continue;
         }
 
-        const std::string& lpath = _sequence[static_cast<std::size_t>(_currentIndex)];
+        // Read the shared index once, and never trust it blindly
+        const int observedIndex = _currentIndex.loadAcquire();
+        const int index = (observedIndex >= 0 && observedIndex < size) ? observedIndex : 0;
 
         // Load in cache
         if (_cache)
         {
-            _cache->get<image::RGBAfColor>(lpath, static_cast<unsigned int>(_currentIndex), _resizeRatio.load(), false);
+            _cache->get<image::RGBAfColor>(_sequence[static_cast<std::size_t>(index)], static_cast<unsigned int>(index), _resizeRatio.load(), false);
         }
 
         if (_isPrefetching)
         {
-            _currentIndex++;
+            const int nextIndex = (index + 1 < size) ? index + 1 : 0;
 
-            int size = static_cast<int>(_sequence.size());
-            if (_currentIndex >= size)
-            {
-                _currentIndex = 0;
-            }
+            // Only advance if getFrame() did not move the current index meanwhile,
+            // otherwise the next iteration starts from the newly requested frame.
+            _currentIndex.testAndSetOrdered(observedIndex, nextIndex);
 
             _semLoop.release(1);
         }
