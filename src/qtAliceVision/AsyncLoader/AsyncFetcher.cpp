@@ -68,27 +68,33 @@ void AsyncFetcher::setCache(ImageCache::uptr&& cache)
     _cache = std::move(cache);
 }
 
+void AsyncFetcher::startAsync(QThreadPool& pool)
+{
+    // The state is set here, on the caller's thread, before the runnable is queued:
+    // a stopAsync() issued before run() actually starts is therefore never lost.
+    _requestSynchronous = false;
+    _isAsynchronous = true;
+    pool.start(this);
+}
+
 void AsyncFetcher::run()
 {
     using namespace std::chrono_literals;
 
-    _isAsynchronous = true;
-    _requestSynchronous = false;
-
     std::size_t previousCacheSize = getDiskLoads();
 
-    while (1)
+    while (!_requestSynchronous)
     {
-        if (_requestSynchronous)
-        {
-            _requestSynchronous = false;
-            break;
-        }
-
         // Lock the thread until someone ask something
         if (!_semLoop.tryAcquire(1, QDeadlineTimer(1s)))
         {
             continue;
+        }
+
+        // We may have been woken up by stopAsync()
+        if (_requestSynchronous)
+        {
+            break;
         }
 
         if (_sequence.size() == 0)
@@ -127,11 +133,16 @@ void AsyncFetcher::run()
         }
     }
 
-    _requestSynchronous = false;
     _isAsynchronous = false;
 }
 
-void AsyncFetcher::stopAsync() { _requestSynchronous = true; }
+void AsyncFetcher::stopAsync()
+{
+    _requestSynchronous = true;
+
+    // Wake the thread so that it does not wait for the semaphore timeout before stopping
+    _semLoop.release(1);
+}
 
 void AsyncFetcher::updateCacheMemory(std::size_t maxMemory)
 {

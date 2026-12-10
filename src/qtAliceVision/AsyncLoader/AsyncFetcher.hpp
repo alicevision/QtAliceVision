@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QRunnable>
 #include <QSemaphore>
+#include <QThreadPool>
 
 #include <atomic>
 #include <QVariantList>
@@ -75,7 +76,18 @@ class AsyncFetcher : public QObject, public QRunnable
                   bool& loadingError);
 
     /**
-     * @brief Internal function for QT to start the asynchronous mode
+     * @brief Start the asynchronous mode by queuing this fetcher in the given thread pool.
+     * @param pool the thread pool which will run the fetcher
+     * @warning The fetcher must not be running: the caller must have called stopAsync()
+     *          and waited on the thread pool before.
+     * @note The asynchronous state is set before queuing, so a stopAsync() call made
+     *       before run() actually starts is honored.
+     */
+    void startAsync(QThreadPool& pool);
+
+    /**
+     * @brief Internal function for QT to run the asynchronous mode.
+     * @note Use startAsync() instead of queuing the fetcher directly in a thread pool.
      */
     Q_SLOT void run() override;
 
