@@ -2,10 +2,53 @@
 
 #include <aliceVision/system/MemoryInfo.hpp>
 
+#include <QDir>
+#include <QUrl>
+
 using namespace aliceVision;
 
 namespace qtAliceVision {
 namespace imgserve {
+
+namespace {
+
+/**
+ * @brief Convert a path given by QML into the canonical form used as a sequence key.
+ * @param[in] value a local file path or a local file URL, as a QString or a QUrl
+ * @return the local file path, with '/' separators and without redundant "." / ".." / "//" parts
+ * @note The sequence entries and the requested paths come from different QML sources
+ *       (plain strings, URLs, native separators...): both must go through this function,
+ *       otherwise a displayed frame would not be found in the sequence and would never be fetched.
+ * @note Symbolic links are deliberately not resolved: it would cost a filesystem access per frame.
+ */
+std::string normalizePath(const QVariant& value)
+{
+    QString path;
+    if (value.metaType() == QMetaType::fromType<QUrl>())
+    {
+        const QUrl url = value.toUrl();
+        path = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    }
+    else
+    {
+        path = value.toString();
+        // A string may hold a URL ("file:///..."); a plain path has no "file" scheme.
+        const QUrl url(path);
+        if (url.isLocalFile())
+        {
+            path = url.toLocalFile();
+        }
+    }
+
+    if (path.isEmpty())
+    {
+        return std::string();
+    }
+
+    return QDir::cleanPath(QDir::fromNativeSeparators(path)).toStdString();
+}
+
+}  // namespace
 
 SequenceCache::SequenceCache(QObject* parent)
   : QObject(parent)
@@ -42,11 +85,12 @@ void SequenceCache::setSequence(const QVariantList& paths)
     _fetcher.stopAsync();
     _threadPool.waitForDone();
 
-    // Convert to string
+    // Convert to normalized local paths, matching the normalization of request()
     std::vector<std::string> sequence;
+    sequence.reserve(static_cast<std::size_t>(paths.size()));
     for (const auto& item : paths)
     {
-        sequence.push_back(item.toString().toStdString());
+        sequence.push_back(normalizePath(item));
     }
 
     // Assign sequence to fetcher
@@ -127,7 +171,10 @@ ResponseData SequenceCache::request(const RequestData& reqData)
     bool hadErrorOnLoad = false;
     bool isFileMissing = false;
 
-    if (!_fetcher.getFrame(reqData.path, image, metadatas, originalWidth, originalHeight, isFileMissing, hadErrorOnLoad))
+    // Normalize the same way as the sequence entries, so that the frame is found in the sequence
+    const std::string path = normalizePath(QString::fromStdString(reqData.path));
+
+    if (!_fetcher.getFrame(path, image, metadatas, originalWidth, originalHeight, isFileMissing, hadErrorOnLoad))
     {
         return response;
     }
