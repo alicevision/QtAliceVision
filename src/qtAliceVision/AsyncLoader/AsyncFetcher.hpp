@@ -38,7 +38,8 @@ class AsyncFetcher : public QObject, public QRunnable
 
     /**
      * @brief update the resize ratio of the image
-     * @param ratio the coefficient of resize of the loaded images
+     * @param ratio the coefficient of resize of the loaded images,
+     *        clamped to [0.001, 1]. A non-finite value is ignored and the previous ratio is kept.
      */
     void setResizeRatio(double ratio);
 

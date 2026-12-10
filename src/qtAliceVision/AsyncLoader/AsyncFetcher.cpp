@@ -3,8 +3,10 @@
 #include <QDebug>
 #include <QPoint>
 
-#include <thread>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <thread>
 
 using namespace aliceVision;
 
@@ -44,7 +46,16 @@ void AsyncFetcher::setSequence(const std::vector<std::string>& paths)
 
 void AsyncFetcher::setResizeRatio(double ratio)
 {
-    _resizeRatio = ratio;
+    // NaN never compares equal: every cache lookup would miss and reload the image forever
+    if (!std::isfinite(ratio))
+    {
+        qWarning() << "[QtAliceVision] AsyncFetcher: ignoring the non-finite resize ratio" << ratio;
+        return;
+    }
+
+    // A null or negative ratio would never load anything
+    constexpr double minResizeRatio = 0.001;
+    _resizeRatio = std::clamp(ratio, minResizeRatio, 1.0);
 }
 
 void AsyncFetcher::setPrefetching(bool prefetch)

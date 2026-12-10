@@ -151,6 +151,11 @@ class FloatImageViewer : public QQuickItem
 
     void setSequence(const QVariantList& paths);
 
+    /**
+     * @brief Set the resize ratio of the sequence images.
+     * @param ratio the requested ratio, quantized to 0.1 steps in [0.1, 1].
+     *        A non-finite value is ignored and the previous ratio is kept.
+     */
     void setResizeRatio(double ratio);
 
     double getResizeRatio();

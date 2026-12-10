@@ -10,6 +10,8 @@
 
 #include <boost/functional/hash.hpp>
 
+#include <cmath>
+
 namespace qtAliceVision {
 /**
  * @brief A struct used to identify a cached image using its file description, color type info and downscale level.
@@ -353,7 +355,8 @@ inline std::time_t getLastWriteTimeNoThrow(const std::string& filename) noexcept
 template<typename TPix>
 std::optional<CacheValue> ImageCache::get(const std::string& filename, unsigned frameId, double resizeRatio, bool cachedOnly)
 {
-    if (resizeRatio < 1e-12)
+    // A NaN ratio would make the cache key never equal to itself: reject non-finite ratios too
+    if (!std::isfinite(resizeRatio) || resizeRatio < 1e-12)
     {
         return std::nullopt;
     }

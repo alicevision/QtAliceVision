@@ -371,8 +371,15 @@ bool FloatImageViewer::getFetchingSequence()
 
 void FloatImageViewer::setResizeRatio(double ratio)
 {
+    // A non-finite ratio would propagate to the pixel coordinates and to the cache keys
+    if (!std::isfinite(ratio))
+    {
+        return;
+    }
+
+    // Quantize to 0.1 steps, never below 0.1: a null ratio would never load anything
     ratio = std::clamp(ratio, 0.0, 1.0);
-    ratio = std::ceil(ratio * 10.0) / 10.0;
+    ratio = std::max(0.1, std::ceil(ratio * 10.0) / 10.0);
 
     _sequenceCache.setResizeRatio(ratio);
 
