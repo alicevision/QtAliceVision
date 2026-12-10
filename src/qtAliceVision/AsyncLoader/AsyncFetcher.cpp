@@ -1,5 +1,6 @@
 #include <qtAliceVision/AsyncLoader/AsyncFetcher.hpp>
 
+#include <QDebug>
 #include <QPoint>
 
 #include <thread>
@@ -101,31 +102,44 @@ void AsyncFetcher::run()
             break;
         }
 
-        const int size = static_cast<int>(_sequence.size());
-        if (size == 0)
+        // Any exception escaping run() would terminate the application:
+        // a failing frame must never stop the fetching loop.
+        try
         {
-            continue;
+            const int size = static_cast<int>(_sequence.size());
+            if (size == 0)
+            {
+                continue;
+            }
+
+            // Read the shared index once, and never trust it blindly
+            const int observedIndex = _currentIndex.loadAcquire();
+            const int index = (observedIndex >= 0 && observedIndex < size) ? observedIndex : 0;
+
+            // Load in cache
+            if (_cache)
+            {
+                _cache->get<image::RGBAfColor>(_sequence[static_cast<std::size_t>(index)], static_cast<unsigned int>(index), _resizeRatio.load(), false);
+            }
+
+            if (_isPrefetching)
+            {
+                const int nextIndex = (index + 1 < size) ? index + 1 : 0;
+
+                // Only advance if getFrame() did not move the current index meanwhile,
+                // otherwise the next iteration starts from the newly requested frame.
+                _currentIndex.testAndSetOrdered(observedIndex, nextIndex);
+
+                _semLoop.release(1);
+            }
         }
-
-        // Read the shared index once, and never trust it blindly
-        const int observedIndex = _currentIndex.loadAcquire();
-        const int index = (observedIndex >= 0 && observedIndex < size) ? observedIndex : 0;
-
-        // Load in cache
-        if (_cache)
+        catch (const std::exception& e)
         {
-            _cache->get<image::RGBAfColor>(_sequence[static_cast<std::size_t>(index)], static_cast<unsigned int>(index), _resizeRatio.load(), false);
+            qWarning() << "[QtAliceVision] AsyncFetcher: error while fetching a frame:" << e.what();
         }
-
-        if (_isPrefetching)
+        catch (...)
         {
-            const int nextIndex = (index + 1 < size) ? index + 1 : 0;
-
-            // Only advance if getFrame() did not move the current index meanwhile,
-            // otherwise the next iteration starts from the newly requested frame.
-            _currentIndex.testAndSetOrdered(observedIndex, nextIndex);
-
-            _semLoop.release(1);
+            qWarning() << "[QtAliceVision] AsyncFetcher: unknown error while fetching a frame.";
         }
 
         std::this_thread::sleep_for(1ms);

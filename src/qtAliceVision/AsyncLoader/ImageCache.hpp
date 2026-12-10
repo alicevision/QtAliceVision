@@ -328,6 +328,25 @@ class ImageCache
     std::atomic<int> _referenceFrameId;
 };
 
+/**
+ * @brief Get the last write time of a file without ever throwing.
+ * @param[in] filename the file path
+ * @return the last write time, or 0 if the file does not exist or cannot be queried
+ * @note aliceVision::utils::getLastWriteTime may throw (e.g. on Windows for a path that is not valid UTF-8):
+ *       the cache treats such a path as a missing file instead.
+ */
+inline std::time_t getLastWriteTimeNoThrow(const std::string& filename) noexcept
+{
+    try
+    {
+        return aliceVision::utils::getLastWriteTime(filename);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
 // Since some methods in the ImageCache class are templated
 // their definition must be given in this header file
 
@@ -341,7 +360,7 @@ std::optional<CacheValue> ImageCache::get(const std::string& filename, unsigned 
 
     // Build lookup key
     using TInfo = aliceVision::image::ColorTypeInfo<TPix>;
-    auto lastWriteTime = aliceVision::utils::getLastWriteTime(filename);
+    auto lastWriteTime = getLastWriteTimeNoThrow(filename);
     CacheKey keyReq(filename, TInfo::size, TInfo::typeDesc, resizeRatio, lastWriteTime);
 
     // find the requested image in the cached images
@@ -390,6 +409,7 @@ std::optional<CacheValue> ImageCache::load(const CacheKey& key, unsigned frameId
     else
     {
         // If the file exist, then try to load it.
+        // The downscale is part of the protected block: it allocates and may throw too.
         try
         {
             // Retrieve metadatas
@@ -397,26 +417,26 @@ std::optional<CacheValue> ImageCache::load(const CacheKey& key, unsigned frameId
 
             // load image from disk
             readImage(key.filename, img, _options);
+
+            // Compute new size, make sure the size is at least 1
+            double dw = key.resizeRatio * double(img.width());
+            double dh = key.resizeRatio * double(img.height());
+            int tw = static_cast<int>(std::max(1, int(std::ceil(dw))));
+            int th = static_cast<int>(std::max(1, int(std::ceil(dh))));
+
+            using TInfo = aliceVision::image::ColorTypeInfo<TPix>;
+            cleanup(tw * th * std::size_t(TInfo::size), key);
+
+            // apply downscale
+            aliceVision::imageAlgo::resizeImage(tw, th, img, *resized);
         }
         catch (...)
         {
             loadError = true;
+
+            // Never keep a partially resized image
+            resized = std::make_shared<aliceVision::image::Image<TPix>>();
         }
-    }
-
-    if (!loadError)
-    {
-        // Compute new size, make sure the size is at least 1
-        double dw = key.resizeRatio * double(img.width());
-        double dh = key.resizeRatio * double(img.height());
-        int tw = static_cast<int>(std::max(1, int(std::ceil(dw))));
-        int th = static_cast<int>(std::max(1, int(std::ceil(dh))));
-
-        using TInfo = aliceVision::image::ColorTypeInfo<TPix>;
-        cleanup(tw * th * std::size_t(TInfo::size), key);
-
-        // apply downscale
-        aliceVision::imageAlgo::resizeImage(tw, th, img, *resized);
     }
 
     // create wrapper around shared pointer
@@ -445,7 +465,7 @@ bool ImageCache::contains(const std::string& filename, double resizeRatio) const
     std::scoped_lock<std::mutex> lockKeys(_mutexAccessImages);
 
     using TInfo = aliceVision::image::ColorTypeInfo<TPix>;
-    auto lastWriteTime = aliceVision::utils::getLastWriteTime(filename);
+    auto lastWriteTime = getLastWriteTimeNoThrow(filename);
     CacheKey keyReq(filename, TInfo::size, TInfo::typeDesc, resizeRatio, lastWriteTime);
     auto it = _imagePtrs.find(keyReq);
 
