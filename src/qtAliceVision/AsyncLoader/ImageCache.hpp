@@ -427,8 +427,10 @@ std::optional<CacheValue> ImageCache::load(const CacheKey& key, unsigned frameId
             int tw = static_cast<int>(std::max(1, int(std::ceil(dw))));
             int th = static_cast<int>(std::max(1, int(std::ceil(dh))));
 
-            using TInfo = aliceVision::image::ColorTypeInfo<TPix>;
-            cleanup(tw * th * std::size_t(TInfo::size), key);
+            // Size in bytes of the resized image: sizeof(TPix) is the pixel size,
+            // whereas ColorTypeInfo::size is only the channel count.
+            // Computed in std::size_t, as the product overflows an int for large images.
+            cleanup(static_cast<std::size_t>(tw) * static_cast<std::size_t>(th) * sizeof(TPix), key);
 
             // apply downscale
             aliceVision::imageAlgo::resizeImage(tw, th, img, *resized);
