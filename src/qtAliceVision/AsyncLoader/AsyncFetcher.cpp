@@ -91,7 +91,8 @@ void AsyncFetcher::run()
             continue;
         }
 
-        if (_sequence.size() == 0)
+        // No sequence, or woken up by stopAsync: do not load any image
+        if (_sequence.size() == 0 || _requestSynchronous)
         {
             continue;
         }
@@ -131,7 +132,17 @@ void AsyncFetcher::run()
     _isAsynchronous = false;
 }
 
-void AsyncFetcher::stopAsync() { _requestSynchronous = true; }
+void AsyncFetcher::stopAsync()
+{
+    _requestSynchronous = true;
+
+    // Wake the thread up if it is waiting for a request, so that it stops right away
+    // instead of after the timeout of its wait (up to 1s, blocking the caller waiting for it)
+    if (_isAsynchronous && _semLoop.available() == 0)
+    {
+        _semLoop.release(1);
+    }
+}
 
 void AsyncFetcher::updateCacheMemory(std::size_t maxMemory)
 {
